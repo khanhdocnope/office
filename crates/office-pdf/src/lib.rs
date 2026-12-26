@@ -155,7 +155,7 @@ fn contains(haystack: &[u8], needle: &[u8]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use office_common::{CancellationToken, Limits};
+    use office_common::{CancellationToken, Limits, PdfDocument};
     use std::io::Write;
 
     fn temp_copy(name: &str, data: &[u8]) -> std::path::PathBuf {
