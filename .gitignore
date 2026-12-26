@@ -1,0 +1,26 @@
+# Rust
+/target/
+**/target/
+Cargo.lock.bak
+
+# Android / Gradle
+.gradle/
+**/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
+/android/.cxx/
+*.iml
+.idea/
+.kotlin/
+
+# Hệ điều hành / trình soạn thảo
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# Kết quả kiểm thử / tạm
+/tests/golden/**/diff-*
+/out/
+/tmp/
