@@ -1,9 +1,7 @@
 //! Bộ đọc TXT và Markdown (tập con) → `FlowDoc`.
 
-use office_common::{
-    decode_text, FormatHandler, OfficeError, OpenContext, OpenHint, ProbeResult,
-};
 use office_common::DocSource;
+use office_common::{decode_text, FormatHandler, OfficeError, OpenContext, OpenHint, ProbeResult};
 use office_ir::{
     DocumentBody, DocumentIr, DocumentMeta, FlowBlock, FlowDoc, Inline, ParagraphStyle,
     SCHEMA_VERSION,
@@ -205,25 +203,12 @@ fn markdown_to_blocks(text: &str) -> Vec<FlowBlock> {
 }
 
 fn find_char(chars: &[char], from: usize, target: char) -> Option<usize> {
-    let mut i = from;
-    while i < chars.len() {
-        if chars[i] == target {
-            return Some(i);
-        }
-        i += 1;
-    }
-    None
+    (from..chars.len()).find(|&i| chars[i] == target)
 }
 
 fn find_double_star(chars: &[char], from: usize) -> Option<usize> {
-    let mut i = from;
-    while i + 1 < chars.len() {
-        if chars[i] == '*' && chars[i + 1] == '*' {
-            return Some(i);
-        }
-        i += 1;
-    }
-    None
+    let limit = chars.len().saturating_sub(1);
+    (from..limit).find(|&i| chars[i] == '*' && chars[i + 1] == '*')
 }
 
 /// Phân tích inline tối giản: `**đậm**`, `*nghiêng*`, `` `mã` ``, `[chữ](liên kết)`.

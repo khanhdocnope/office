@@ -1,8 +1,6 @@
 //! Sinh HTML5 + CSS từ `FlowDoc`. Mọi chuỗi lấy từ tệp đều được escape.
 
-use office_ir::{
-    Align, DocumentIr, FlowBlock, FlowDoc, Inline, TableCell, TableRow, TextStyle,
-};
+use office_ir::{Align, DocumentIr, FlowBlock, FlowDoc, Inline, TableCell, TableRow, TextStyle};
 use std::fmt::Write;
 
 const CSS: &str = r#"
@@ -276,7 +274,11 @@ fn render_image(
     if let Some(w) = width_pt {
         let _ = write!(out, " style=\"width:{:.0}px\"", (w * 96.0 / 72.0).max(8.0));
     } else if let Some(h) = height_pt {
-        let _ = write!(out, " style=\"height:{:.0}px;width:auto\"", (h * 96.0 / 72.0).max(8.0));
+        let _ = write!(
+            out,
+            " style=\"height:{:.0}px;width:auto\"",
+            (h * 96.0 / 72.0).max(8.0)
+        );
     }
     out.push('>');
 }
@@ -387,7 +389,9 @@ mod tests {
             body: DocumentBody::Flow(FlowDoc {
                 blocks: vec![FlowBlock::Paragraph {
                     style: Default::default(),
-                    content: vec![office_ir::TextStyle::plain("<script>alert(1)</script> & \"x\"")],
+                    content: vec![office_ir::TextStyle::plain(
+                        "<script>alert(1)</script> & \"x\"",
+                    )],
                 }],
             }),
             assets: Default::default(),

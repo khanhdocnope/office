@@ -97,9 +97,13 @@ pub fn viewport(sheet: &Sheet, r0: u32, r1: u32, c0: u32, c1: u32) -> ViewportDt
     }
 
     let r0 = r0.min(total_rows - 1);
-    let r1 = r1.min(total_rows - 1).min(r0.saturating_add(MAX_VIEWPORT_ROWS - 1));
+    let r1 = r1
+        .min(total_rows - 1)
+        .min(r0.saturating_add(MAX_VIEWPORT_ROWS - 1));
     let c0 = c0.min(total_cols - 1);
-    let c1 = c1.min(total_cols - 1).min(c0.saturating_add(MAX_VIEWPORT_COLS - 1));
+    let c1 = c1
+        .min(total_cols - 1)
+        .min(c0.saturating_add(MAX_VIEWPORT_COLS - 1));
 
     let row_heights: Vec<f32> = (r0..=r1)
         .map(|r| sheet.row_heights.get(&r).copied().unwrap_or(default_row_h))

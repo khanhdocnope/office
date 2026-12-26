@@ -261,11 +261,7 @@ impl Engine {
         self.registry.handler_ids()
     }
 
-    pub fn open(
-        &self,
-        path: &str,
-        display_name: &str,
-    ) -> Result<(u64, DocumentInfo), OfficeError> {
+    pub fn open(&self, path: &str, display_name: &str) -> Result<(u64, DocumentInfo), OfficeError> {
         let source = DocSource::new(path, &self.limits)?;
         let hint = OpenHint::from_name(if display_name.is_empty() {
             path
@@ -406,9 +402,7 @@ mod tests {
     fn opens_txt_as_flow_and_renders_html() {
         let path = temp_file("sample.txt", "Xin chào Noffice\nDòng hai".as_bytes());
         let engine = Engine::default();
-        let (handle, info) = engine
-            .open(path.to_str().unwrap(), "sample.txt")
-            .unwrap();
+        let (handle, info) = engine.open(path.to_str().unwrap(), "sample.txt").unwrap();
         assert_eq!(info.kind, "flow");
         assert_eq!(info.format, "txt");
         assert_eq!(info.title, "sample.txt");

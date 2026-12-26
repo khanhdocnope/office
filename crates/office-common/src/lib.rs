@@ -413,20 +413,14 @@ pub fn child<'a, 'input: 'a>(node: Node<'a, 'input>, name: &str) -> Option<Node<
 }
 
 /// Các con phần tử trực tiếp có tên cục bộ cho trước.
-pub fn children_named<'a, 'input: 'a>(
-    node: Node<'a, 'input>,
-    name: &str,
-) -> Vec<Node<'a, 'input>> {
+pub fn children_named<'a, 'input: 'a>(node: Node<'a, 'input>, name: &str) -> Vec<Node<'a, 'input>> {
     node.children()
         .filter(|n| n.is_element() && n.tag_name().name() == name)
         .collect()
 }
 
 /// Hậu duệ phần tử đầu tiên có tên cục bộ cho trước.
-pub fn descendant<'a, 'input: 'a>(
-    node: Node<'a, 'input>,
-    name: &str,
-) -> Option<Node<'a, 'input>> {
+pub fn descendant<'a, 'input: 'a>(node: Node<'a, 'input>, name: &str) -> Option<Node<'a, 'input>> {
     node.descendants()
         .find(|n| n.is_element() && n.tag_name().name() == name)
 }

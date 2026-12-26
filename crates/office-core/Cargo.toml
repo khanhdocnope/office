@@ -12,4 +12,3 @@ office-common = { path = "../office-common" }
 office-render = { path = "../office-render" }
 office-txt = { path = "../office-txt" }
 serde = { workspace = true }
-serde_json = { workspace = true }

@@ -211,7 +211,10 @@ pub struct TableCell {
 
 #[derive(Debug, Clone)]
 pub enum Inline {
-    Text { text: String, style: TextStyle },
+    Text {
+        text: String,
+        style: TextStyle,
+    },
     LineBreak,
     Image {
         asset: u32,

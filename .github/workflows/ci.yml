@@ -88,7 +88,11 @@ jobs:
           java-version: "17"
       - name: Cài Android SDK
         if: steps.detect.outputs.android == 'true'
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          # Chỉ cài platform-tools (gói `tools` cũ đã bị Google gỡ bỏ).
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
       - name: Cài Gradle
         if: steps.detect.outputs.android == 'true'
         uses: gradle/actions/setup-gradle@v4

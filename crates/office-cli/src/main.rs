@@ -29,7 +29,11 @@ fn run(args: &[String]) -> Result<(), String> {
     };
     match cmd {
         "version" => {
-            println!("office-cli {} (api {})", env!("CARGO_PKG_VERSION"), office_core::api_version());
+            println!(
+                "office-cli {} (api {})",
+                env!("CARGO_PKG_VERSION"),
+                office_core::api_version()
+            );
             Ok(())
         }
         "info" => {
@@ -49,7 +53,9 @@ fn run(args: &[String]) -> Result<(), String> {
                 Some(out) => std::fs::write(out, html).map_err(|e| e.to_string())?,
                 None => {
                     let mut stdout = std::io::stdout().lock();
-                    stdout.write_all(html.as_bytes()).map_err(|e| e.to_string())?;
+                    stdout
+                        .write_all(html.as_bytes())
+                        .map_err(|e| e.to_string())?;
                 }
             }
             Ok(())
