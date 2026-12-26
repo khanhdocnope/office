@@ -7,8 +7,8 @@
 use std::sync::Arc;
 
 use office_common::{
-    CancellationToken, DocSource, FormatHandler, Limits, OfficeError, OpenContext, OpenHint,
-    OpenedDocument, PdfDocument, PdfEngine, ProbeResult,
+    DocSource, FormatHandler, OfficeError, OpenContext, OpenHint, OpenedDocument, PdfEngine,
+    ProbeResult,
 };
 use office_ir::{AssetStore, DocumentBody, DocumentIr, DocumentMeta, PdfRef, SCHEMA_VERSION};
 
@@ -40,9 +40,9 @@ impl PdfEngine for UnavailableEngine {
     fn open(
         &self,
         _data: Arc<Vec<u8>>,
-        _limits: &Limits,
-        _cancel: &CancellationToken,
-    ) -> Result<Box<dyn PdfDocument>, OfficeError> {
+        _limits: &office_common::Limits,
+        _cancel: &office_common::CancellationToken,
+    ) -> Result<Box<dyn office_common::PdfDocument>, OfficeError> {
         Err(OfficeError::Unsupported {
             hint: Some("chưa bật engine PDF nào (cờ pdf-hayro)".into()),
         })
@@ -155,7 +155,7 @@ fn contains(haystack: &[u8], needle: &[u8]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use office_common::CancellationToken;
+    use office_common::{CancellationToken, Limits};
     use std::io::Write;
 
     fn temp_copy(name: &str, data: &[u8]) -> std::path::PathBuf {
@@ -215,7 +215,7 @@ mod tests {
         // Trang có nền trắng và chữ đen: phải có cả hai loại pixel.
         let mut dark = 0usize;
         let mut light = 0usize;
-        for px in bitmap.rgba.chunks_exact(4) {
+        for px in bitmap.rgba.as_chunks::<4>().0 {
             let lum = px[0] as u32 + px[1] as u32 + px[2] as u32;
             if lum < 200 {
                 dark += 1;

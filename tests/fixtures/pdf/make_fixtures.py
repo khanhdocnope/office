@@ -501,7 +501,7 @@ def main() -> None:
         ),
     )
 
-    # 7) Ảnh nhúng RGB 64x40 (object 10 = 3+2*1+? -> font_id=5, extras bắt đầu id 6)
+    # 7) Ảnh nhúng RGB 64x40 (font_id = 3 + 2*1 = 5; 3 font object id 5..7; extras bắt đầu id 8)
     img = image_bytes()
     img_obj = (
         b"<< /Type /XObject /Subtype /Image /Width 64 /Height 40 "
@@ -511,8 +511,7 @@ def main() -> None:
         + img
         + b"\nendstream"
     )
-    # 1 trang: font_id = 5; extras[0] = id 6. Nhưng ta cần ảnh ở id 6 (Im1).
-    # Ghi chú: resources tham chiếu /Im1 6 0 R.
+    # 1 trang: extras[0] = ảnh ở id 8; resources tham chiếu /Im1 8 0 R.
     save(
         "image.pdf",
         build_pdf(
@@ -527,7 +526,7 @@ def main() -> None:
                             text_ops([(16, 66, 500, "Anh nhung 64x40 phong to")]),
                         ]
                     ),
-                    "resources": "/XObject << /Im1 6 0 R >>",
+                    "resources": "/XObject << /Im1 8 0 R >>",
                 }
             ],
             extras=[img_obj],
