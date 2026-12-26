@@ -510,7 +510,8 @@ mod tests {
             _height_px: u32,
             _cancel: &CancellationToken,
         ) -> Result<Bitmap, OfficeError> {
-            self.renders.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            self.renders
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             let fill = (page as u8).wrapping_add(1);
             Ok(Bitmap {
                 width: width_px.min(4),
@@ -556,7 +557,11 @@ mod tests {
         let second = session.render_page(0, 4, 0).unwrap();
         assert_eq!(first.width, 4);
         assert_eq!(first.rgba, second.rgba);
-        assert_eq!(renders.load(Ordering::SeqCst), 1, "lần hai phải lấy từ cache");
+        assert_eq!(
+            renders.load(Ordering::SeqCst),
+            1,
+            "lần hai phải lấy từ cache"
+        );
         assert_eq!(session.cache.lock().unwrap().len(), 1);
         assert!(session.render_page(1, 4, 0).is_err());
     }
@@ -592,7 +597,9 @@ mod tests {
     fn pdf_extension_with_garbage_is_corrupted_not_unsupported() {
         let path = temp_file("garbage.pdf", b"not a pdf at all");
         let engine = Engine::default();
-        let err = engine.open(path.to_str().unwrap(), "garbage.pdf").unwrap_err();
+        let err = engine
+            .open(path.to_str().unwrap(), "garbage.pdf")
+            .unwrap_err();
         assert!(matches!(err, OfficeError::Corrupted { .. }), "{err:?}");
         let _ = std::fs::remove_file(path);
     }

@@ -83,7 +83,9 @@ impl PdfHandler {
         if bytes.is_empty() {
             return Err(OfficeError::corrupted("tệp PDF rỗng"));
         }
-        let document = self.engine.open(Arc::new(bytes), &ctx.limits, &ctx.cancel)?;
+        let document = self
+            .engine
+            .open(Arc::new(bytes), &ctx.limits, &ctx.cancel)?;
         let count = document.page_count();
         if count == 0 {
             return Err(OfficeError::corrupted("PDF không có trang nào"));
@@ -196,9 +198,20 @@ mod tests {
         let doc = opened.pdf.expect("phải có PdfDocument");
         let cancel = CancellationToken::new();
         let bitmap = doc.render_page(0, 300, 0, &cancel).unwrap();
-        assert!(bitmap.width >= 290 && bitmap.width <= 310, "w={}", bitmap.width);
-        assert!(bitmap.height >= 370 && bitmap.height <= 400, "h={}", bitmap.height);
-        assert_eq!(bitmap.rgba.len(), (bitmap.width * bitmap.height * 4) as usize);
+        assert!(
+            bitmap.width >= 290 && bitmap.width <= 310,
+            "w={}",
+            bitmap.width
+        );
+        assert!(
+            bitmap.height >= 370 && bitmap.height <= 400,
+            "h={}",
+            bitmap.height
+        );
+        assert_eq!(
+            bitmap.rgba.len(),
+            (bitmap.width * bitmap.height * 4) as usize
+        );
         // Trang có nền trắng và chữ đen: phải có cả hai loại pixel.
         let mut dark = 0usize;
         let mut light = 0usize;

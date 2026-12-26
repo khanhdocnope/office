@@ -249,8 +249,9 @@ def build_pdf(
     """pages: [{w, h, content, resources?, rotate?}], extras: object bytes sau font."""
     n = len(pages)
     font_id = 3 + 2 * n
+    font_ids = {"F1": font_id, "F2": font_id + 1, "F3": font_id + 2}
     extras = extras or []
-    next_id = font_id + 1
+    next_id = font_id + 3
     extra_ids = list(range(next_id, next_id + len(extras)))
     enc_id = extra_ids[-1] + 1 if extras else next_id
     objects: dict[int, bytes] = {}
@@ -259,10 +260,17 @@ def build_pdf(
     kids = " ".join(f"{3 + 2 * i} 0 R" for i in range(n))
     objects[2] = f"<< /Type /Pages /Kids [{kids}] /Count {n} >>".encode("ascii")
 
-    fonts = {"F1": "/Helvetica", "F2": "/Times-Roman", "F3": "/Courier"}
+    fonts = {"F1": "Helvetica", "F2": "Times-Roman", "F3": "Courier"}
     if extra_fonts:
         fonts.update(extra_fonts)
-    font_res = " ".join(f"/{k} {v}" for k, v in fonts.items())
+    # Mỗi font là object Type1 chuẩn 14 với bảng mã WinAnsi để render được dấu tiếng Việt Latin-1.
+    for key, obj_id in font_ids.items():
+        base = fonts.get(key, "Helvetica")
+        objects[obj_id] = (
+            f"<< /Type /Font /Subtype /Type1 /BaseFont /{base} "
+            f"/Encoding /WinAnsiEncoding >>"
+        ).encode("ascii")
+    font_res = " ".join(f"/{k} {v} 0 R" for k, v in font_ids.items())
 
     enc_file_key = None
     if encrypt is not None:
@@ -303,10 +311,6 @@ def build_pdf(
             + b"\nendstream"
         )
 
-    objects[font_id] = (
-        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica "
-        b"/Encoding /WinAnsiEncoding >>"
-    )
     for obj_id, body in zip(extra_ids, extras):
         objects[obj_id] = body
 

@@ -7,7 +7,7 @@ endobj
 << /Type /Pages /Kids [3 0 R 5 0 R 7 0 R] /Count 3 >>
 endobj
 3 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 /Helvetica /F2 /Times-Roman /F3 /Courier >> >> /Contents 4 0 R >>
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 9 0 R /F2 10 0 R /F3 11 0 R >> >> /Contents 4 0 R >>
 endobj
 4 0 obj
 << /Length 55 >>
@@ -17,7 +17,7 @@ BT /F1 22 Tf 1 0 0 1 72 720 Tm (Trang mot - doc) Tj ET
 endstream
 endobj
 5 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Resources << /Font << /F1 /Helvetica /F2 /Times-Roman /F3 /Courier >> >> /Contents 6 0 R >>
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Resources << /Font << /F1 9 0 R /F2 10 0 R /F3 11 0 R >> >> /Contents 6 0 R >>
 endobj
 6 0 obj
 << /Length 57 >>
@@ -27,4 +27,13 @@ BT /F1 22 Tf 1 0 0 1 72 520 Tm (Trang hai - ngang) Tj ET
 endstream
 endobj
 7 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Resources << /Font << /F1 /Helvetica /F2 /Times-
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Resources << /Font << /F1 9 0 R /F2 10 0 R /F3 11 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 54 >>
+stream
+BT /F1 14 Tf 1 0 0 1 20 340 Tm (Trang ba - nho) Tj ET
+
+endstream
+endobj
+9 

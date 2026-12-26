@@ -37,7 +37,10 @@ impl BitmapCache {
     }
 
     fn size_of(bitmap: &Bitmap) -> usize {
-        bitmap.rgba.len().saturating_add(std::mem::size_of::<Bitmap>())
+        bitmap
+            .rgba
+            .len()
+            .saturating_add(std::mem::size_of::<Bitmap>())
     }
 
     pub fn get(&mut self, key: CacheKey) -> Option<Bitmap> {
