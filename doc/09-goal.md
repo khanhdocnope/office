@@ -24,7 +24,7 @@ App được coi là hoàn thiện khi **tất cả** các điều kiện sau đ
 
 | # | Hạng mục | Tiêu chí đạt | Trạng thái |
 |---|---|---|---|
-| G1 | Khung xương + TXT | Mở TXT tiếng Việt qua SAF, hiển thị đúng, FFI JNI chạy (ADR-010), CI xanh, APK debug trong artifact | Chưa |
+| G1 | Khung xương + TXT | Mở TXT tiếng Việt qua SAF, hiển thị đúng, FFI JNI chạy (ADR-010), CI xanh, APK debug trong artifact | Một phần — CI xanh (run 51981073956, artifact `noffice-debug-apk` 9.6 MB); chưa kiểm tra thực tế trên thiết bị/emulator |
 | G2 | PDF | 20–30 PDF mẫu (văn bản, tiếng Việt, bảng, ảnh, nhiều trang, trang lớn) hiển thị đúng; cuộn/zoom/nhảy trang; PDF hỏng/mật khẩu báo rõ; golden ảnh ổn định trên CI | Chưa |
 | G3 | Bảng tính XLSX/CSV | 15–20 mẫu (nhiều sheet, gộp ô, định dạng số/ngày/tiền, cột rộng, ô tràn, sheet ẩn, freeze) hiển thị đúng; cuộn 100.000 dòng mượt; copy giá trị ô; zip bomb bị chặn | Chưa |
 | G4 | Word DOCX (+ MD) | 20+ mẫu (văn bản dài, tiêu đề, danh sách nhiều cấp, bảng gộp ô, ảnh, tiếng Việt) hiển thị đủ nội dung chính; chọn/copy chữ; đối tượng lạ → khung thay thế + cảnh báo | Chưa |
@@ -49,5 +49,5 @@ Quy tắc đánh dấu: chỉ đổi "Chưa" → "Đạt" khi tiêu chí đượ
 ## 9.6 Trạng thái hiện tại
 
 - Giai đoạn 0 (tài liệu, quy tắc, license, CI kiểm tra tài liệu): **đạt**.
-- Giai đoạn 1: mã nguồn Rust + Android + CI đã được viết (commit GĐ 1); **đang chờ CI xanh** để đánh dấu G1.
+- Giai đoạn 1: mã nguồn Rust + Android + CI đã được viết và **CI xanh** trên `main` (commit `b2ea703`, run <https://github.com/khanhdocnope/office/actions/runs/51981073956>: job docs, Rust fmt/clippy/test, Android APK debug đều thành công; artifact `noffice-debug-apk`, 9.6 MB, `aapt2 dump permissions` không có `INTERNET`). Phần chưa kiểm chứng: cài APK và mở TXT thật trên thiết bị/emulator (chưa có thiết bị trong phiên làm việc).
 - Các tiêu chí G2–G6: **chưa đạt**.
