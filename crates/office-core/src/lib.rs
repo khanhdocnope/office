@@ -10,13 +10,16 @@ use std::sync::{Arc, Mutex};
 
 use office_common::{
     Bitmap, CancellationToken, DocSource, FormatHandler, Limits, OfficeError, OpenContext,
-    OpenHint, ProbeResult,
+    OpenHint, OpenedDocument, PdfDocument, ProbeResult,
 };
 use office_ir::{DocumentBody, DocumentIr, DocumentKind, Sheet};
 use office_render::render_flow_html;
 use serde::Serialize;
 
+pub mod cache;
 pub mod sheet_view;
+
+use cache::{BitmapCache, CacheKey};
 
 const API_VERSION: u32 = 1;
 
@@ -36,11 +39,24 @@ pub struct FormatRegistry {
 
 impl FormatRegistry {
     pub fn with_defaults() -> Self {
-        Self {
-            handlers: vec![
-                Box::new(office_txt::MarkdownHandler),
-                Box::new(office_txt::TxtHandler),
-            ],
+        #[cfg(feature = "format-pdf")]
+        {
+            Self {
+                handlers: vec![
+                    Box::new(office_pdf::PdfHandler::new()),
+                    Box::new(office_txt::MarkdownHandler),
+                    Box::new(office_txt::TxtHandler),
+                ],
+            }
+        }
+        #[cfg(not(feature = "format-pdf"))]
+        {
+            Self {
+                handlers: vec![
+                    Box::new(office_txt::MarkdownHandler),
+                    Box::new(office_txt::TxtHandler),
+                ],
+            }
         }
     }
 
@@ -53,12 +69,12 @@ impl FormatRegistry {
         source: &DocSource,
         hint: &OpenHint,
         ctx: &OpenContext,
-    ) -> Result<DocumentIr, OfficeError> {
+    ) -> Result<OpenedDocument, OfficeError> {
         let mut weak: Option<&dyn FormatHandler> = None;
         for handler in &self.handlers {
             match handler.probe(source, hint) {
-                ProbeResult::Strong => match handler.open(source, ctx) {
-                    Ok(ir) => return Ok(ir),
+                ProbeResult::Strong => match handler.open_document(source, ctx) {
+                    Ok(opened) => return Ok(opened),
                     Err(OfficeError::Unsupported { .. }) => continue,
                     Err(e) => return Err(e),
                 },
@@ -71,8 +87,8 @@ impl FormatRegistry {
             }
         }
         if let Some(handler) = weak {
-            match handler.open(source, ctx) {
-                Ok(ir) => return Ok(ir),
+            match handler.open_document(source, ctx) {
+                Ok(opened) => return Ok(opened),
                 Err(OfficeError::Unsupported { .. }) => {}
                 Err(e) => return Err(e),
             }
@@ -128,6 +144,8 @@ pub struct Session {
     pub limits: Limits,
     pub cancel: CancellationToken,
     flow_html: Mutex<Option<String>>,
+    pdf: Option<Box<dyn PdfDocument>>,
+    cache: Mutex<BitmapCache>,
 }
 
 impl Session {
@@ -205,16 +223,40 @@ impl Session {
 
     pub fn render_page(
         &self,
-        _page: u32,
-        _width_px: u32,
-        _height_px: u32,
+        page: u32,
+        width_px: u32,
+        height_px: u32,
     ) -> Result<Bitmap, OfficeError> {
-        Err(OfficeError::Unsupported {
-            hint: Some(format!(
-                "chưa hỗ trợ render trang cho loại {}",
-                self.ir.kind().as_str()
-            )),
-        })
+        self.cancel.check()?;
+        let Some(pdf) = self.pdf.as_deref() else {
+            return Err(OfficeError::Unsupported {
+                hint: Some(format!(
+                    "chưa hỗ trợ render trang cho loại {}",
+                    self.ir.kind().as_str()
+                )),
+            });
+        };
+        let count = pdf.page_count();
+        if page >= count {
+            return Err(OfficeError::corrupted(format!(
+                "không có trang {page} (tài liệu có {count} trang)"
+            )));
+        }
+        let key = CacheKey::new(page, width_px, height_px);
+        {
+            let mut cache = self
+                .cache
+                .lock()
+                .map_err(|_| OfficeError::Internal("khóa cache bị hỏng".into()))?;
+            if let Some(bitmap) = cache.get(key) {
+                return Ok(bitmap);
+            }
+        }
+        let bitmap = pdf.render_page(page, width_px, height_px, &self.cancel)?;
+        if let Ok(mut cache) = self.cache.lock() {
+            cache.insert(key, bitmap.clone());
+        }
+        Ok(bitmap)
     }
 
     pub fn sheet(&self, sheet: u32) -> Result<&Sheet, OfficeError> {
@@ -269,7 +311,8 @@ impl Engine {
             display_name
         });
         let ctx = OpenContext::new(self.limits.clone(), CancellationToken::new());
-        let ir = self.registry.open(&source, &hint, &ctx)?;
+        let opened = self.registry.open(&source, &hint, &ctx)?;
+        let ir = opened.ir;
         let title = ir
             .meta
             .title
@@ -289,6 +332,8 @@ impl Engine {
             limits: self.limits.clone(),
             cancel: CancellationToken::new(),
             flow_html: Mutex::new(None),
+            pdf: opened.pdf,
+            cache: Mutex::new(BitmapCache::new(self.limits.cache_bytes)),
         });
         let info = session.info();
         let id = self.next_id.fetch_add(1, Ordering::SeqCst);
@@ -438,5 +483,117 @@ mod tests {
         let ids = engine.handler_ids();
         assert!(ids.contains(&"txt"));
         assert!(ids.contains(&"markdown"));
+    }
+
+    struct FakePdfDoc {
+        pages: Vec<office_ir::PageSize>,
+        renders: Arc<std::sync::atomic::AtomicUsize>,
+    }
+
+    impl PdfDocument for FakePdfDoc {
+        fn engine_id(&self) -> &'static str {
+            "fake"
+        }
+
+        fn page_count(&self) -> u32 {
+            self.pages.len() as u32
+        }
+
+        fn page_sizes(&self) -> &[office_ir::PageSize] {
+            &self.pages
+        }
+
+        fn render_page(
+            &self,
+            page: u32,
+            width_px: u32,
+            _height_px: u32,
+            _cancel: &CancellationToken,
+        ) -> Result<Bitmap, OfficeError> {
+            self.renders.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let fill = (page as u8).wrapping_add(1);
+            Ok(Bitmap {
+                width: width_px.min(4),
+                height: 2,
+                rgba: vec![fill; 32],
+            })
+        }
+    }
+
+    /// Điểm mở rộng E3: Session chỉ phụ thuộc trait PdfDocument, thay engine giả được
+    /// và cache bitmap LRU phục vụ lần render thứ hai mà không gọi engine.
+    #[test]
+    fn session_renders_with_fake_pdf_document_and_caches() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let page = office_ir::PageSize {
+            w_pt: 100.0,
+            h_pt: 200.0,
+        };
+        let renders = Arc::new(AtomicUsize::new(0));
+        let fake = FakePdfDoc {
+            pages: vec![page],
+            renders: Arc::clone(&renders),
+        };
+        let ir = DocumentIr {
+            schema_version: office_ir::SCHEMA_VERSION,
+            meta: office_ir::DocumentMeta {
+                source_format: "pdf".into(),
+                ..Default::default()
+            },
+            body: DocumentBody::Pdf(office_ir::PdfRef { pages: vec![page] }),
+            assets: office_ir::AssetStore::default(),
+        };
+        let session = Session {
+            ir,
+            title: "fake.pdf".into(),
+            limits: Limits::default(),
+            cancel: CancellationToken::new(),
+            flow_html: Mutex::new(None),
+            pdf: Some(Box::new(fake)),
+            cache: Mutex::new(BitmapCache::new(1024)),
+        };
+        let first = session.render_page(0, 4, 0).unwrap();
+        let second = session.render_page(0, 4, 0).unwrap();
+        assert_eq!(first.width, 4);
+        assert_eq!(first.rgba, second.rgba);
+        assert_eq!(renders.load(Ordering::SeqCst), 1, "lần hai phải lấy từ cache");
+        assert_eq!(session.cache.lock().unwrap().len(), 1);
+        assert!(session.render_page(1, 4, 0).is_err());
+    }
+
+    #[cfg(feature = "format-pdf")]
+    #[test]
+    fn opens_pdf_renders_and_rejects_page_out_of_range() {
+        let data = include_bytes!("../../../tests/fixtures/pdf/minimal.pdf");
+        let path = temp_file("minimal.pdf", data);
+        let engine = Engine::default();
+        let (handle, info) = engine.open(path.to_str().unwrap(), "minimal.pdf").unwrap();
+        assert_eq!(info.kind, "pdf");
+        assert_eq!(info.format, "pdf");
+        assert_eq!(info.pages.len(), 1);
+        assert!((info.pages[0].w - 612.0).abs() < 1.0);
+        assert!((info.pages[0].h - 792.0).abs() < 1.0);
+        let bitmap = engine.render_page(handle, 0, 120, 0).unwrap();
+        assert!(bitmap.width >= 115 && bitmap.width <= 125);
+        assert!(bitmap.height > bitmap.width, "trang dọc");
+        assert!(matches!(
+            engine.render_page(handle, 1, 120, 0),
+            Err(OfficeError::Corrupted { .. })
+        ));
+        // Cache: gọi lại cùng kích thước vẫn trả cùng bitmap.
+        let again = engine.render_page(handle, 0, 120, 0).unwrap();
+        assert_eq!(bitmap.rgba, again.rgba);
+        engine.close(handle);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[cfg(feature = "format-pdf")]
+    #[test]
+    fn pdf_extension_with_garbage_is_corrupted_not_unsupported() {
+        let path = temp_file("garbage.pdf", b"not a pdf at all");
+        let engine = Engine::default();
+        let err = engine.open(path.to_str().unwrap(), "garbage.pdf").unwrap_err();
+        assert!(matches!(err, OfficeError::Corrupted { .. }), "{err:?}");
+        let _ = std::fs::remove_file(path);
     }
 }

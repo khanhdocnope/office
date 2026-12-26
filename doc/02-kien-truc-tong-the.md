@@ -60,7 +60,7 @@ Quy tắc phụ thuộc (không được vi phạm):
 
 - `office-ir` không phụ thuộc crate nào khác trong workspace (chỉ `serde` và kiểu dữ liệu thuần).
 - Các crate định dạng chỉ phụ thuộc `office-ir`, `office-common`; **không** phụ thuộc `office-render` hay `office-core`.
-- `office-core` phụ thuộc handler + renderer qua trait; `office-ffi` chỉ phụ thuộc `office-core` (và kiểu dữ liệu công khai).
+- `office-core` phụ thuộc handler + renderer qua trait (`FormatHandler`, `PdfEngine`/`PdfDocument` khai báo trong `office-common`); `office-ffi` chỉ phụ thuộc `office-core` (và kiểu dữ liệu công khai). Cờ Cargo `format-pdf` (trong `office-core`, mặc định bật) và `pdf-hayro` (trong `office-pdf`, mặc định bật) cho phép cắt/thay engine PDF không sửa core.
 - Không crate nào phụ thuộc ngược lên lớp UI.
 
 ## 2.3 Thành phần
@@ -186,11 +186,12 @@ office/
 │  ├─ office-ir/                # IR thuần + schema_version (chưa cần serde)
 │  ├─ office-common/            # DocSource, Limits, OfficeError, zip/XML an toàn, trait FormatHandler
 │  ├─ office-txt/               # TXT + Markdown → Flow IR
+│  ├─ office-pdf/               # PDF: PdfHandler + engine hayro (cờ pdf-hayro)
 │  ├─ office-render/            # Flow → HTML; (GĐ 3–5) viewport Sheet, raster Paged
-│  ├─ office-core/              # registry, session, Engine, DTO, viewport
+│  ├─ office-core/              # registry, session, Engine, cache bitmap LRU, DTO, viewport
 │  ├─ office-ffi/               # JNI cdylib `office_ffi` (liboffice_ffi.so)
 │  ├─ office-cli/               # công cụ desktop, không vào APK
-│  └─ (GĐ 2–5) office-pdf/, office-xlsx/, office-docx/, office-pptx/
+│  └─ (GĐ 3–5) office-xlsx/, office-docx/, office-pptx/
 ├─ android/                     # project Gradle Kotlin DSL: app/ (Kotlin + Compose)
 │  ├─ settings.gradle.kts, build.gradle.kts, gradle.properties
 │  └─ app/src/main/…            # Manifest (không INTERNET), Kotlin, res, jniLibs/ (do CI sinh)

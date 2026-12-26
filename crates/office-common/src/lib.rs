@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use office_ir::DocumentIr;
+use office_ir::{DocumentIr, PageSize};
 use roxmltree::{Document, Node, ParsingOptions};
 use zip::ZipArchive;
 
@@ -283,11 +283,67 @@ impl OpenContext {
     }
 }
 
+/// Kết quả mở tài liệu: IR thuần và (nếu có) backend render theo trang (PDF).
+pub struct OpenedDocument {
+    pub ir: DocumentIr,
+    /// Engine PDF giữ dữ liệu nguồn và render trang theo yêu cầu (E3).
+    pub pdf: Option<Box<dyn PdfDocument>>,
+}
+
 /// Một bộ đọc định dạng. Crate định dạng chỉ cần cài đặt trait này.
 pub trait FormatHandler: Send + Sync {
     fn id(&self) -> &'static str;
     fn probe(&self, source: &DocSource, hint: &OpenHint) -> ProbeResult;
     fn open(&self, source: &DocSource, ctx: &OpenContext) -> Result<DocumentIr, OfficeError>;
+    /// Mở tài liệu kèm backend cần thiết (mặc định chỉ có IR).
+    fn open_document(
+        &self,
+        source: &DocSource,
+        ctx: &OpenContext,
+    ) -> Result<OpenedDocument, OfficeError> {
+        Ok(OpenedDocument {
+            ir: self.open(source, ctx)?,
+            pdf: None,
+        })
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Engine PDF (điểm mở rộng E3)
+// ---------------------------------------------------------------------------
+
+/// Engine mở tài liệu PDF và tạo `PdfDocument`. Có thể thay hayro bằng pdfium hoặc
+/// engine khác qua cờ Cargo mà không sửa core hay UI.
+pub trait PdfEngine: Send + Sync {
+    fn id(&self) -> &'static str;
+    fn open(
+        &self,
+        data: Arc<Vec<u8>>,
+        limits: &Limits,
+        cancel: &CancellationToken,
+    ) -> Result<Box<dyn PdfDocument>, OfficeError>;
+}
+
+/// Tài liệu PDF đã mở: biết kích thước trang và render trang ra bitmap RGBA.
+pub trait PdfDocument: Send + Sync {
+    fn engine_id(&self) -> &'static str;
+    fn page_count(&self) -> u32;
+    fn page_sizes(&self) -> &[PageSize];
+    /// Render một trang. `width_px > 0`; `height_px == 0` nghĩa là giữ đúng tỉ lệ trang.
+    fn render_page(
+        &self,
+        page: u32,
+        width_px: u32,
+        height_px: u32,
+        cancel: &CancellationToken,
+    ) -> Result<Bitmap, OfficeError>;
+
+    /// Dành cho tính năng tìm kiếm/trích văn bản sau này.
+    fn extract_text(&self, _page: u32) -> Result<String, OfficeError> {
+        Err(OfficeError::Unsupported {
+            hint: Some("trích văn bản PDF chưa hỗ trợ".into()),
+        })
+    }
 }
 
 // ---------------------------------------------------------------------------

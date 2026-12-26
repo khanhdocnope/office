@@ -1,0 +1,17 @@
+[package]
+name = "office-pdf"
+description = "Bộ đọc và render PDF cho Noffice: trait PdfEngine, engine mặc định hayro"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+default = ["pdf-hayro"]
+# Engine PDF thuần Rust (Apache-2.0/MIT). Tắt để thay bằng engine khác cùng trait PdfEngine.
+pdf-hayro = ["dep:hayro"]
+
+[dependencies]
+office-ir = { path = "../office-ir" }
+office-common = { path = "../office-common" }
+hayro = { workspace = true, optional = true }

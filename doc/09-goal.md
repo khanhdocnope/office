@@ -25,7 +25,7 @@ App được coi là hoàn thiện khi **tất cả** các điều kiện sau đ
 | # | Hạng mục | Tiêu chí đạt | Trạng thái |
 |---|---|---|---|
 | G1 | Khung xương + TXT | Mở TXT tiếng Việt qua SAF, hiển thị đúng, FFI JNI chạy (ADR-010), CI xanh, APK debug trong artifact | Một phần — CI xanh (run 51981073956, artifact `noffice-debug-apk` 9.6 MB); chưa kiểm tra thực tế trên thiết bị/emulator |
-| G2 | PDF | 20–30 PDF mẫu (văn bản, tiếng Việt, bảng, ảnh, nhiều trang, trang lớn) hiển thị đúng; cuộn/zoom/nhảy trang; PDF hỏng/mật khẩu báo rõ; golden ảnh ổn định trên CI | Chưa |
+| G2 | PDF | 20–30 PDF mẫu (văn bản, tiếng Việt, bảng, ảnh, nhiều trang, trang lớn) hiển thị đúng; cuộn/zoom/nhảy trang; PDF hỏng/mật khẩu báo rõ; golden ảnh ổn định trên CI | Một phần — đã có `office-pdf` (hayro 0.10.0), `PdfView` (cuộn/zoom/nhảy trang), 30 fixture PDF (24 hợp lệ + 6 lỗi), job CI golden 27 ảnh; chưa chốt ảnh golden và chưa kiểm tra trên thiết bị |
 | G3 | Bảng tính XLSX/CSV | 15–20 mẫu (nhiều sheet, gộp ô, định dạng số/ngày/tiền, cột rộng, ô tràn, sheet ẩn, freeze) hiển thị đúng; cuộn 100.000 dòng mượt; copy giá trị ô; zip bomb bị chặn | Chưa |
 | G4 | Word DOCX (+ MD) | 20+ mẫu (văn bản dài, tiêu đề, danh sách nhiều cấp, bảng gộp ô, ảnh, tiếng Việt) hiển thị đủ nội dung chính; chọn/copy chữ; đối tượng lạ → khung thay thế + cảnh báo | Chưa |
 | G5 | PowerPoint PPTX | 15–20 mẫu (layout title/content, ảnh nền, bảng, nhóm, xoay, tiếng Việt có dấu) đúng bố cục và nội dung chính; chart/SmartArt → thay thế + cảnh báo; chuyển slide, zoom | Chưa |
@@ -50,4 +50,5 @@ Quy tắc đánh dấu: chỉ đổi "Chưa" → "Đạt" khi tiêu chí đượ
 
 - Giai đoạn 0 (tài liệu, quy tắc, license, CI kiểm tra tài liệu): **đạt**.
 - Giai đoạn 1: mã nguồn Rust + Android + CI đã được viết và **CI xanh** trên `main` (commit `b2ea703`, run <https://github.com/khanhdocnope/office/actions/runs/51981073956>: job docs, Rust fmt/clippy/test, Android APK debug đều thành công; artifact `noffice-debug-apk`, 9.6 MB, `aapt2 dump permissions` không có `INTERNET`). Phần chưa kiểm chứng: cài APK và mở TXT thật trên thiết bị/emulator (chưa có thiết bị trong phiên làm việc).
-- Các tiêu chí G2–G6: **chưa đạt**.
+- Giai đoạn 2 (PDF): mã nguồn `office-pdf` + `PdfView` + fixture + golden CI đã viết (chưa kiểm chứng cho tới khi CI xanh và ảnh golden được chốt — xem ADR-011). Phần tiếng Việt PDF chưa nhúng font mới dùng WinAnsi; `đ/ơ/ư` và dấu chồng cần bổ sung font thay thế (ghi nhận ở phần còn mở).
+- Các tiêu chí G3–G6: **chưa đạt**.

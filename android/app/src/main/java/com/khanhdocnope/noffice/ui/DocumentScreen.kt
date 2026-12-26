@@ -62,7 +62,7 @@ fun DocumentScreen(state: AppState.Ready, onBack: () -> Unit) {
         ) {
             when (state.info.kind) {
                 "flow" -> FlowView(handle = state.handle)
-                "pdf" -> PlaceholderView("Trình xem PDF sẽ có trong bản cập nhật tiếp theo.")
+                "pdf" -> PdfView(handle = state.handle, pages = state.info.pages)
                 "sheet" -> PlaceholderView("Trình xem bảng tính sẽ có trong bản cập nhật tiếp theo.")
                 "paged" -> PlaceholderView("Trình xem PowerPoint sẽ có trong bản cập nhật tiếp theo.")
                 else -> PlaceholderView("Loại tài liệu chưa được hỗ trợ: ${state.info.kind}")

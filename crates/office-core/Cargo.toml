@@ -6,9 +6,15 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[features]
+default = ["format-pdf"]
+# Cờ định dạng (điểm mở rộng E5): tắt để cắt crate khỏi APK khi cần.
+format-pdf = ["dep:office-pdf"]
+
 [dependencies]
 office-ir = { path = "../office-ir" }
 office-common = { path = "../office-common" }
 office-render = { path = "../office-render" }
 office-txt = { path = "../office-txt" }
+office-pdf = { path = "../office-pdf", optional = true }
 serde = { workspace = true }

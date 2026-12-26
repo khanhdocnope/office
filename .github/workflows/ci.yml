@@ -66,6 +66,33 @@ jobs:
           cargo clippy --workspace --all-targets -- -D warnings
           cargo test --workspace
 
+  golden:
+    name: Golden ảnh PDF
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cài Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+      - name: Build office-cli
+        run: cargo build -p office-cli
+      - name: So sánh ảnh golden PDF
+        run: |
+          python3 tests/golden/check_golden.py \
+            --cli target/debug/office-cli \
+            --fixtures tests/fixtures/pdf \
+            --golden tests/golden/pdf \
+            --actual tests/golden/actual
+      - name: Upload ảnh render thực tế khi lệch/thiếu golden
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pdf-golden-actual
+          path: tests/golden/actual
+          if-no-files-found: ignore
+          retention-days: 14
+
   android:
     name: Android APK debug
     runs-on: ubuntu-latest

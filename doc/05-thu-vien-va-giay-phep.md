@@ -27,7 +27,7 @@
 | `quick-xml` | đọc XML OOXML dạng streaming | MIT/Apache-2.0 | Dự phòng khi tài liệu XML lớn; GĐ 1–4 dùng `roxmltree` |
 | `serde` 1 + `serde_json` 1 | DTO JSON qua FFI, golden JSON | MIT/Apache-2.0 | **Đã ghim** (chỉ dùng ở `office-core`/`office-ffi`/`office-cli`/`office-render`) |
 | `calamine` 0.26 | đọc giá trị XLSX/XLSM | MIT | **Đã ghim** (dùng từ GĐ 3) |
-| `hayro` 0.10.0 | engine PDF mặc định | Apache-2.0/MIT | **Đã ghim** (dùng từ GĐ 2), **theo dõi vì còn non trẻ**; MSRV 1.92 |
+| `hayro` 0.10.0 (+ `hayro-interpret`, `hayro-syntax`, `hayro-cmap`, `kurbo`, `vello_cpu`/`peniko` kéo theo) | engine PDF mặc định | Apache-2.0/MIT (đã kiểm tra metadata crates.io của `hayro`, `hayro-syntax`, `hayro-interpret`, `vello_cpu`) | **Đã dùng từ GĐ 2** (cờ `pdf-hayro`), **theo dõi vì còn non trẻ**; MSRV 1.92; bật mặc định `embed-fonts`/`embed-cmaps` (font thay thế cho 14 font chuẩn + 61 CMap nhúng sẵn, giấy phép permissive theo tài liệu crate) |
 | `pdfium-render` (+ PDFium prebuilt) | engine PDF dự phòng, độ trung thực cao | MIT (crate) / BSD-3-Clause (PDFium) | Tùy chọn, sau cờ `pdf-pdfium` |
 | `tiny-skia` 0.11 | raster hóa slide: path, fill, stroke, gradient, clip, blend | BSD-3-Clause | **Đã ghim** (dùng từ GĐ 5) |
 | `fontdue` 0.9 | raster hóa chữ (tiếng Việt, ngắt dòng, dùng font hệ thống/đóng gói) | MIT/Apache-2.0/Zlib | **Đã ghim** (dùng từ GĐ 5); bố cục phức tạp hơn có thể chuyển sang `parley`/`cosmic-text` sau |
@@ -43,7 +43,7 @@ Ghi chú:
 
 - `office-ir` hiện **không phụ thuộc crate ngoài** (IR thuần); `serde` chỉ dùng ở `office-render`/`office-core`/`office-ffi`/`office-cli` cho DTO.
 - **`panic = "abort"` vs `catch_unwind`**: **đã chốt** profile release dùng `panic = "unwind"` + `catch_unwind` ở `office-ffi` (và `catch` trong Kotlin cho `Throwable`), giảm panic bằng test/fuzz. `Cargo.toml` gốc ghi rõ `panic = "unwind"`.
-- `hayro`: ghim 0.10.0; API còn thay đổi giữa các bản, chưa hỗ trợ PDF mã hóa, một số giới hạn về nhóm trong suốt/knockout, font không nhúng. `Cargo.lock` (sinh lần đầu trên CI) sẽ ghim phiên bản phụ thuộc chính xác; kiểm chứng lại khi nâng cấp.
+- `hayro`: ghim 0.10.0; API còn thay đổi giữa các bản, Noffice không nhập mật khẩu nên PDF mã hóa báo `Encrypted`, một số giới hạn về nhóm trong suốt/knockout, font không nhúng. `Cargo.lock` (sinh lần đầu trên CI) sẽ ghim phiên bản phụ thuộc chính xác; kiểm chứng lại khi nâng cấp. Fixture/ảnh golden PDF do dự án tự sinh (`tests/fixtures/pdf/make_fixtures.py`, `tests/golden/pdf/`) — không dùng tài liệu bên thứ ba.
 - `uniffi` (MPL-2.0) đã cân nhắc và **không dùng** ở GĐ 1 để tránh phức tạp sinh binding/JNA trên CI; xem ADR-010.
 
 ## 5.3 Rust — đã cân nhắc và loại (hoặc để sau)

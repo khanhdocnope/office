@@ -22,5 +22,6 @@ Thumbs.db
 
 # Kết quả kiểm thử / tạm
 /tests/golden/**/diff-*
+/tests/golden/actual/
 /out/
 /tmp/

@@ -30,7 +30,7 @@ pub enum Capability { View, Search, ExtractText, Thumbnail, Annotate, Edit, Expo
 
 ### E3. Trait thay thế được: engine và renderer
 
-- `PdfEngine` (xem `03`, mục 3.7): đổi `hayro` ↔ `pdfium` ↔ engine khác bằng cờ Cargo hoặc cấu hình runtime. Core chỉ biết trait.
+- `PdfEngine` + `PdfDocument` (xem `03`, mục 3.7; hiện đặt trong `office-common`): đổi `hayro` ↔ `pdfium` ↔ engine khác bằng cờ Cargo (`pdf-hayro`) hoặc `PdfHandler::with_engine`. Core chỉ biết trait; đã có test với engine giả (`handler_accepts_alternate_engine`, `session_renders_with_fake_pdf_document_and_caches`).
 - `FlowRenderer`: `HtmlFlowRenderer` (MVP) là một cài đặt; tương lai có thể thêm `RasterFlowRenderer` hoặc `DisplayListFlowRenderer` mà không đổi IR.
 - `PagedRenderer`: trait nhận `&Slide` + tham số view → `Bitmap`. MVP chỉ có raster CPU; tương lai có GPU (wgpu/vello) hoặc xuất vector.
 - `SheetViewport`: hàm thuần của `SheetDoc` + yêu cầu; tương lai có thể thêm renderer vẽ cả bảng ra bitmap (cho màn hình in/xuất PDF) mà vẫn dùng chung logic tính viewport.

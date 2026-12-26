@@ -4,6 +4,7 @@ members = [
     "crates/office-ir",
     "crates/office-common",
     "crates/office-txt",
+    "crates/office-pdf",
     "crates/office-render",
     "crates/office-core",
     "crates/office-ffi",

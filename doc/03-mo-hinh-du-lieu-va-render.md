@@ -197,15 +197,27 @@ pub enum Fill { Solid(u32), Gradient(Vec<GradientStop>, f32), None }
 ## 3.7 `Pdf` — engine PDF
 
 ```rust
-pub struct PdfRef { pub page_count: u32, pub pages: Vec<PageInfo> } // kích thước trang theo point
-pub trait PdfEngine: Send {
-    fn open(source: DocSource, limits: &Limits, cancel: &CancellationToken) -> Result<Self, OfficeError> where Self: Sized;
+pub struct PdfRef { pub pages: Vec<PageSize> } // kích thước trang theo point (PdfDoc có engine riêng)
+
+// Trong office-common (ADR-011) để core chỉ biết trait, không phụ thuộc crate engine:
+pub trait PdfEngine: Send + Sync {
+    fn id(&self) -> &'static str;
+    fn open(&self, data: Arc<Vec<u8>>, limits: &Limits, cancel: &CancellationToken)
+        -> Result<Box<dyn PdfDocument>, OfficeError>;
+}
+pub trait PdfDocument: Send + Sync {
+    fn engine_id(&self) -> &'static str;
     fn page_count(&self) -> u32;
-    fn page_size(&self, page: u32) -> Result<(f32, f32), OfficeError>;
-    fn render_page(&self, page: u32, scale: f32, target: Option<PixelRect>, cancel: &CancellationToken) -> Result<Bitmap, OfficeError>;
-    fn extract_text(&self, page: u32) -> Result<String, OfficeError> { Err(OfficeError::Unsupported { .. }) } // dành cho tương lai
+    fn page_sizes(&self) -> &[PageSize];
+    fn render_page(&self, page: u32, width_px: u32, height_px: u32, cancel: &CancellationToken)
+        -> Result<Bitmap, OfficeError>; // height_px == 0: giữ tỉ lệ trang
+    fn extract_text(&self, _page: u32) -> Result<String, OfficeError> { Err(OfficeError::Unsupported { .. }) } // tương lai
 }
 ```
+
+- `office-pdf::PdfHandler` cài `FormatHandler` (probe magic `%PDF-` rồi tới đuôi `.pdf`; lỗi cấu trúc → `Corrupted`, lỗi giải mã → `Encrypted`). `office-core` bật handler này bằng cờ Cargo `format-pdf`; `office-pdf` bật engine mặc định bằng cờ `pdf-hayro`.
+- `hayro` 0.10.0: `Pdf` là `Send + Sync`; backend giữ `Pdf` đã phân tích từ `Arc<Vec<u8>>` (zero-copy qua `PdfData::from(Arc<T>)`) cùng kích thước trang, mỗi lần render tạo `RenderCache` cục bộ và render ảnh nền trắng (`PixmapSettings { x_scale, y_scale, bg_color: WHITE }`) ra RGBA không nhân trước (`take_rgba8(ImageAlphaType::Alpha)`). `Session` cache LRU bitmap theo byte (96 MiB) và kiểm tra `CancellationToken` trước khi render.
+- Kích thước đầu ra: `scale = min(width_px / w_pt, height_px / h_pt hoặc width_px / w_pt, max_render_dim / max(w_pt, h_pt))`; bitmap thực tế có thể lệch ±1 px do làm tròn của hayro — UI dùng tỉ lệ từ `PageSize`.
 
 - **Mặc định: `hayro`** (Rust thuần, CPU, không cần GPU/C++): render trang ra bitmap; giấy phép MIT/Apache-2.0. Tại thời điểm 12/2026 crate đang phát triển nhanh và được đánh giá là renderer PDF Rust thuần đầy đủ nhất, nhưng **còn giới hạn**: PDF mã hóa, một số nhóm trong suốt/knockout, font không nhúng (cần font thay thế đóng gói), API có thể thay đổi. Phải kiểm chứng lại khi triển khai.
 - **Dự phòng: `pdfium-render`** (bọc PDFium của Chromium, BSD-3-Clause): độ trung thực cao, xử lý được nhiều PDF khó; đổi lại thêm thư viện native C++ (kích thước APK, build NDK phức tạp hơn, phải đảm bảo căn trang 16 KB). Bật bằng cờ Cargo `pdf-pdfium`, cùng trait; có thể dùng làm engine chính hoặc fallback khi hayro lỗi/không hỗ trợ (ví dụ PDF mã hóa) nếu chọn đóng gói cả hai.

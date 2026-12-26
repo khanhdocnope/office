@@ -62,6 +62,16 @@ Mỗi quyết định ghi theo mẫu: bối cảnh → quyết định → hệ 
   - Không commit `gradlew`/`gradle-wrapper.jar`; CI cài Gradle 8.10.2 bằng `gradle/actions/setup-gradle@v4`, phát hiện project Android qua `android/settings.gradle.kts`, cài NDK 27.2.12479018 và dựng `.so` với `RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384"` (trang 16 KB). Thêm bước kiểm tra `aapt2 dump permissions` để chặn APK có quyền `INTERNET`.
 - **Hệ quả**: bớt một tầng sinh code, APK không kéo JNA; đổi lại tên hàm JNI phải khớp giữa Rust và Kotlin (dễ sai nếu đổi tên lớp/hàm) và `OfficeEngine.kt` tự chuyển JSON. UniFFI vẫn có thể quay lại nếu bề mặt FFI lớn nhanh. Mở tệp tốn thêm cache tạm bằng kích thước tệp (đã chặn ở 300 MiB) nhưng đơn giản, ổn định hơn. Cập nhật ADR-001, ADR-009 và doc/02, 05, 06, 07, 09.
 
+### ADR-011 — PDF: trait `PdfEngine`/`PdfDocument` trong `office-common`, engine `hayro` mặc định, cache bitmap ở `Session` (2026-12-26)
+- **Bối cảnh**: GĐ 2 cần render PDF bằng engine thuần Rust (`hayro` 0.10.0). Theo tài liệu docs.rs 0.10.0, `hayro_syntax::Pdf` là `Send + Sync` và `PdfData` có `From<Arc<T>>` (zero-copy). `FormatHandler::open` chỉ trả `DocumentIr`, không mang theo backend render.
+- **Quyết định**:
+  - Đặt hai trait `PdfEngine` + `PdfDocument` trong `office-common` (cùng `FormatHandler`, `Bitmap`, `Limits`) để `office-pdf` cài đặt mà không tạo phụ thuộc vòng; `office-core` chỉ làm việc với trait (E3). Thêm `FormatHandler::open_document` mặc định gọi `open`, trả `OpenedDocument { ir, pdf }`.
+  - `HayroEngine::open` phân tích PDF một lần (`Pdf::new(Arc<Vec<u8>>)`), lấy kích thước trang; `HayroDocument` giữ luôn `Pdf` đã phân tích + kích thước trang, nên `Session` vẫn `Send + Sync` (theo trait) và không phân tích lại khi render. Mỗi lần render tạo `RenderCache` cục bộ; cache bitmap LRU của `Session` (96 MiB) tránh render lại khi cuộn/zoom.
+  - `Session::render_page` kiểm tra `CancellationToken`, giới hạn trang, cache LRU theo `(trang, rộng, cao)` tính theo byte (`limits.cache_bytes`), rồi gọi `PdfDocument`. Lỗi cấu trúc → `Corrupted`, mọi lỗi giải mã (`LoadPdfError::Decryption`) → `Encrypted`, thiếu trang → `Corrupted`.
+  - Bật bằng cờ Cargo `format-pdf` trong `office-core` (mặc định bật) và `pdf-hayro` trong `office-pdf` (mặc định bật); tắt `pdf-hayro` sẽ dùng engine dự phòng báo lỗi rõ để cắm engine khác (ví dụ pdfium sau này).
+  - Thêm `PdfView` (Kotlin/Compose): `LazyColumn` tải trang lười, zoom hai ngón + nhấp đúp (bộ nhớ đệm 64 MiB phía Kotlin), chỉ báo trang, nhảy trang; mỗi trang lỗi hiện thông báo + nút thử lại, không làm hỏng các trang khác.
+- **Hệ quả**: Đổi engine PDF chỉ cần cài `PdfEngine` mới và đổi cờ/`with_engine`, không sửa core/UI. Nếu sau này gặp PDF mà `Pdf` không an toàn khi chia sẻ đa luồng hoặc cần reset cache nội bộ, có thể chuyển sang luồng worker riêng mà không đổi trait. Giới hạn đã biết: Noffice không nhập mật khẩu nên PDF mã hóa báo `encrypted`; PDF dùng font chuẩn không nhúng chỉ hỗ trợ ký tự WinAnsi (chưa đủ `đ/ơ/ư` và dấu chồng — sẽ xử lý bằng font thay thế đóng gói khi hoàn thiện tiếng Việt PDF).
+
 ## 8.2 Rủi ro và biện pháp
 
 | # | Rủi ro | Khả năng | Ảnh hưởng | Biện pháp |
