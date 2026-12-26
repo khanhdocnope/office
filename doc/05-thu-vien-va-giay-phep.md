@@ -1,6 +1,6 @@
 # 05 — Thư viện dự kiến và giấy phép
 
-> Mọi phiên bản ghi dưới đây là **tham khảo tại thời điểm 2026-12-26**, chưa được kiểm chứng lại trong repo này (chưa cài, chưa build). Trước khi thêm `Cargo.toml`/`build.gradle`, phải kiểm tra phiên bản và giấy phép thực tế của crate/artifact đó.
+> Các phiên bản ghi "đã ghim" dưới đây đã được khai báo trong `Cargo.toml` / `android/app/build.gradle.kts` từ GĐ 1 (2026-12-26) và được kiểm chứng phiên bản/giấy phép qua metadata crates.io / Google Maven / Maven Central. **Chưa build thử trên máy** (máy phát triển là điện thoại); lần build đầu tiên chạy trên GitHub Actions. Khi thêm thư viện mới, cập nhật bảng này trước.
 
 ## 5.0 Giấy phép dự án
 
@@ -20,28 +20,31 @@
 |---|---|---|---|
 | `serde`, `serde_json` | IR, DTO, golden JSON | MIT/Apache-2.0 | Chọn |
 | `thiserror` | `OfficeError` trong core | MIT/Apache-2.0 | Chọn |
-| `tracing` (+ subscriber ở CLI) | log gỡ lỗi, không gửi đi đâu | MIT | Chọn |
-| `uniffi` | sinh binding Kotlin | MPL-2.0 | Chọn |
-| `zip` (hoặc `zip` với feature ít phụ thuộc) | đọc OOXML/ODF | MIT | Chọn, bọc lớp giới hạn an toàn |
-| `quick-xml` | đọc XML OOXML | MIT/Apache-2.0 | Chọn |
-| `roxmltree` | đọc DOM nhỏ (rels, theme) | MIT/Apache-2.0 | Tùy chọn, chỉ cho file nhỏ |
-| `calamine` | đọc giá trị XLSX/XLSM (và XLS/ODS sau này) | MIT | Chọn cho phần giá trị |
-| `hayro` | engine PDF mặc định | MIT/Apache-2.0 | Chọn mặc định, **theo dõi vì còn non trẻ** |
+| `tracing` (+ subscriber ở CLI) | log gỡ lỗi, không gửi đi đâu | MIT | Chưa thêm (để sau khi cần gỡ lỗi) |
+| `jni` 0.21 | cầu nối JNI viết tay giữa Kotlin và Rust (thay `uniffi`) | MIT/Apache-2.0 | **Đã ghim** (ADR-010) |
+| `zip` 2.2 (`default-features = false`, feature `deflate`) | đọc OOXML/ODF | MIT | **Đã ghim**, bọc lớp giới hạn an toàn trong `office-common` |
+| `roxmltree` 0.20 | đọc DOM OOXML/XLSX (rels, styles, sheet…) | MIT/Apache-2.0 | **Đã ghim**; từ chối DTD/ENTITY, giới hạn `nodes_limit` |
+| `quick-xml` | đọc XML OOXML dạng streaming | MIT/Apache-2.0 | Dự phòng khi tài liệu XML lớn; GĐ 1–4 dùng `roxmltree` |
+| `serde` 1 + `serde_json` 1 | DTO JSON qua FFI, golden JSON | MIT/Apache-2.0 | **Đã ghim** (chỉ dùng ở `office-core`/`office-ffi`/`office-cli`/`office-render`) |
+| `calamine` 0.26 | đọc giá trị XLSX/XLSM | MIT | **Đã ghim** (dùng từ GĐ 3) |
+| `hayro` 0.10.0 | engine PDF mặc định | Apache-2.0/MIT | **Đã ghim** (dùng từ GĐ 2), **theo dõi vì còn non trẻ**; MSRV 1.92 |
 | `pdfium-render` (+ PDFium prebuilt) | engine PDF dự phòng, độ trung thực cao | MIT (crate) / BSD-3-Clause (PDFium) | Tùy chọn, sau cờ `pdf-pdfium` |
-| `tiny-skia` | raster hóa slide: path, fill, stroke, gradient, clip, blend | BSD-3-Clause | Chọn |
-| `parley` **hoặc** `cosmic-text` (+ `rustybuzz`, `fontdb`, `swash` nếu cần) | bố cục và vẽ chữ (tiếng Việt, ngắt dòng) | MIT/Apache-2.0 (kiểm lại từng crate) | Chọn **một** bộ khi triển khai Paged renderer |
-| `image` | giải mã PNG/JPEG/GIF/BMP/WebP cho ảnh nhúng | MIT/Apache-2.0 | Chọn (giới hạn kích thước ảnh giải nén) |
-| `png` | mã hóa PNG cho golden test/CLI | MIT/Apache-2.0 | Chỉ dev/CLI |
-| `memmap2` | (tùy chọn) đọc tệp lớn | MIT/Apache-2.0 | Cân nhắc; fd + seek có thể đủ |
+| `tiny-skia` 0.11 | raster hóa slide: path, fill, stroke, gradient, clip, blend | BSD-3-Clause | **Đã ghim** (dùng từ GĐ 5) |
+| `fontdue` 0.9 | raster hóa chữ (tiếng Việt, ngắt dòng, dùng font hệ thống/đóng gói) | MIT/Apache-2.0/Zlib | **Đã ghim** (dùng từ GĐ 5); bố cục phức tạp hơn có thể chuyển sang `parley`/`cosmic-text` sau |
+| `parley` **hoặc** `cosmic-text` (+ `rustybuzz`, `fontdb`, `swash` nếu cần) | bố cục chữ nâng cao (shaping, kerning) | MIT/Apache-2.0 (kiểm lại từng crate) | Để sau; GĐ 5 bắt đầu bằng `fontdue` |
+| `image` 0.25 (feature `png`, `jpeg`, `gif`, `bmp`, `webp`) | giải mã ảnh nhúng | MIT/Apache-2.0 | **Đã ghim** (giới hạn kích thước ảnh giải nén) |
+| `png` 0.17 | mã hóa PNG cho golden test/CLI | MIT/Apache-2.0 | **Đã ghim** (chỉ CLI) |
+| `memmap2` | (tùy chọn) đọc tệp lớn | MIT/Apache-2.0 | Cân nhắc; chưa cần vì đã sao chép vào cache |
 | `memchr` | quét byte nhanh | MIT/Unlicense | Tùy chọn |
-| `encoding_rs` | giải mã TXT/CSV không UTF-8 | Apache-2.0/MIT | Chọn khi làm TXT |
-| `pulldown-cmark` | Markdown (chỉ tập con) | MIT | Tùy chọn, hoặc tự viết bộ tối giản |
+| `encoding_rs` | giải mã TXT/CSV không UTF-8 (CP1258, …) | Apache-2.0/MIT | Chưa thêm; GĐ 1 tự giải mã UTF-8/UTF-16 BOM, thay ký tự lỗi |
+| `pulldown-cmark` | Markdown (chỉ tập con) | MIT | Chưa thêm; GĐ 1 tự viết bộ Markdown tối giản |
 
 Ghi chú:
 
-- `office-ir` chỉ phụ thuộc `serde` (và có thể `serde_json` ở dev-dependencies).
-- **`panic = "abort"` vs `catch_unwind`**: nếu dùng `catch_unwind` ở biên FFI thì profile release của crate FFI phải giữ `panic = "unwind"`; nếu chọn abort thì phải tin vào việc không có panic (khó với parser). Đề xuất: `unwind` + `catch_unwind` ở `office-ffi`, và giảm panic bằng test/fuzz. Chốt khi dựng CI.
-- `hayro`: tại 12/2026 phiên bản khoảng 0.8–0.10, API còn thay đổi, chưa hỗ trợ PDF mã hóa, một số giới hạn về nhóm trong suốt/knockout, font không nhúng. Cần kiểm chứng lại trước khi dùng và ghim phiên bản chính xác trong `Cargo.lock`.
+- `office-ir` hiện **không phụ thuộc crate ngoài** (IR thuần); `serde` chỉ dùng ở `office-render`/`office-core`/`office-ffi`/`office-cli` cho DTO.
+- **`panic = "abort"` vs `catch_unwind`**: **đã chốt** profile release dùng `panic = "unwind"` + `catch_unwind` ở `office-ffi` (và `catch` trong Kotlin cho `Throwable`), giảm panic bằng test/fuzz. `Cargo.toml` gốc ghi rõ `panic = "unwind"`.
+- `hayro`: ghim 0.10.0; API còn thay đổi giữa các bản, chưa hỗ trợ PDF mã hóa, một số giới hạn về nhóm trong suốt/knockout, font không nhúng. `Cargo.lock` (sinh lần đầu trên CI) sẽ ghim phiên bản phụ thuộc chính xác; kiểm chứng lại khi nâng cấp.
+- `uniffi` (MPL-2.0) đã cân nhắc và **không dùng** ở GĐ 1 để tránh phức tạp sinh binding/JNA trên CI; xem ADR-010.
 
 ## 5.3 Rust — đã cân nhắc và loại (hoặc để sau)
 
@@ -70,8 +73,10 @@ Ghi chú:
 | `kotlinx.coroutines` | gọi Rust ngoài luồng chính | Apache-2.0 | |
 | `androidx.webkit` (WebViewAssetLoader, WebViewCompat) | phục vụ ảnh nội bộ cho FlowView | Apache-2.0 | |
 | AndroidX DocumentFile / SAF | nhận URI | Apache-2.0 | Không cần thư viện ngoài |
-| UniFFI Kotlin runtime (`uniffi` artifact do UniFFI sinh/tải) | cầu nối JNA | MPL-2.0 | Kéo theo JNA; theo dõi kích thước APK, cân nhắc R8 |
 | Compose Material3 | thành phần UI | Apache-2.0 | Không dùng thư viện icon ngoài |
+| Không có runtime FFI bên thứ ba | cầu nối JNI do Rust (`jni` crate) + Kotlin `object NativeBridge` | — | Nhẹ hơn UniFFI/JNA (ADR-010) |
+
+Phiên bản Android đã ghim trong `android/` (GĐ 1): AGP 8.7.3, Kotlin 2.1.0 + Compose compiler plugin 2.1.0, Gradle 8.10.2 (cài trên CI, không commit wrapper jar), Compose BOM 2024.12.01, Material3, activity-compose 1.9.3, core-ktx 1.15.0, lifecycle 2.8.7, webkit 1.12.1, coroutines-android 1.9.0; JDK 17; compileSdk/targetSdk 35, minSdk 26; NDK 27.2.12479018; build-tools 35.0.0. ABI: `arm64-v8a`, `x86_64`.
 
 - Không thêm: thư viện PDF Android bên thứ ba, thư viện mạng (OkHttp/Retrofit), analytics, ads, Glide/Coil (ảnh do Rust cấp), Room (chỉ cần lưu vài URI bằng `DataStore`/`SharedPreferences`).
 - Launcher icon: tự vẽ hoặc lấy từ bộ mã nguồn mở có giấy phép rõ ràng.

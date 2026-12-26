@@ -23,7 +23,7 @@ Quy tắc làm việc cho agent/người đóng góp: [`../AGENTS.md`](../AGENTS
 
 ## Tóm tắt trong 10 dòng
 
-- **Kiến trúc**: Kotlin/Compose mỏng (SAF, vòng đời, zoom, WebView, lưới bảng tính) ↔ UniFFI ↔ Rust `office-core` (registry định dạng, session, giới hạn, IR, renderer).
+- **Kiến trúc**: Kotlin/Compose mỏng (SAF, vòng đời, zoom, WebView, lưới bảng tính) ↔ JNI viết tay (ADR-010) ↔ Rust `office-core` (registry định dạng, session, giới hạn, IR, renderer).
 - **Bốn loại tài liệu**: `Flow` (DOCX, TXT, MD → HTML trong WebView), `Paged` (PPTX → bitmap từng slide), `Sheet` (XLSX/CSV → lưới ảo hóa), `Pdf` (trang PDF → bitmap). Tất cả đi qua một IR có phiên bản.
 - **PDF**: mặc định `hayro` (Rust thuần, MIT/Apache-2.0); `pdfium-render` là engine dự phòng sau cùng một trait.
 - **Bảng tính**: `calamine` đọc giá trị/định dạng; phần bổ sung bằng XML thô khi cần style/merge. Công thức chỉ hiển thị giá trị đã tính sẵn trong tệp.

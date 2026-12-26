@@ -1,8 +1,9 @@
 name: CI
 
 # Noffice — mọi build/test chạy trên GitHub Actions, không bao giờ trên điện thoại.
-# Hiện repo mới có tài liệu: job `rust` và `android` tự bật khi mã nguồn tương ứng
-# được thêm vào (Cargo.toml / android/gradlew). Xem AGENTS.md mục 4 và doc/06.
+# Job `docs` luôn chạy; job `rust` tự bật khi có Cargo.toml; job `android` tự bật khi
+# có android/settings.gradle.kts (không cần Gradle wrapper jar trong repo — Gradle
+# được cài trên CI bằng gradle/actions/setup-gradle). Xem AGENTS.md mục 4 và doc/06.
 
 on:
   push:
@@ -16,6 +17,13 @@ permissions:
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
+
+env:
+  # Phiên bản công cụ Android cố định cho cả repo (xem doc/05, doc/06).
+  ANDROID_COMPILE_SDK: "35"
+  ANDROID_BUILD_TOOLS: "35.0.0"
+  ANDROID_NDK_VERSION: "27.2.12479018"
+  GRADLE_VERSION: "8.10.2"
 
 jobs:
   docs:
@@ -41,7 +49,7 @@ jobs:
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "Chưa có Cargo.toml — bỏ qua job Rust (repo đang ở giai đoạn tài liệu)."
+            echo "Chưa có Cargo.toml — bỏ qua job Rust."
           fi
       - name: Cài Rust toolchain
         if: steps.detect.outputs.enabled == 'true'
@@ -68,7 +76,7 @@ jobs:
         run: |
           rust=false; android=false
           [ -f Cargo.toml ] && rust=true
-          [ -f android/gradlew ] && android=true
+          [ -f android/settings.gradle.kts ] && android=true
           echo "rust=$rust" >> "$GITHUB_OUTPUT"
           echo "android=$android" >> "$GITHUB_OUTPUT"
           echo "rust=$rust android=$android"
@@ -81,6 +89,22 @@ jobs:
       - name: Cài Android SDK
         if: steps.detect.outputs.android == 'true'
         uses: android-actions/setup-android@v3
+      - name: Cài Gradle
+        if: steps.detect.outputs.android == 'true'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+      - name: Cài SDK packages + NDK
+        if: steps.detect.outputs.android == 'true'
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platforms;android-${ANDROID_COMPILE_SDK}" \
+            "build-tools;${ANDROID_BUILD_TOOLS}" \
+            "platform-tools" \
+            "ndk;${ANDROID_NDK_VERSION}"
+          NDK_DIR="$ANDROID_HOME/ndk/${ANDROID_NDK_VERSION}"
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
       - name: Cài Rust toolchain + target Android
         if: steps.detect.outputs.rust == 'true' && steps.detect.outputs.android == 'true'
         uses: dtolnay/rust-toolchain@stable
@@ -94,10 +118,11 @@ jobs:
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-ndk
-      # Đường dẫn dưới đây theo cấu trúc dự kiến trong doc/02 (mục 2.8) và doc/06 (GĐ 1).
-      # Sẽ chỉnh lại cho khớp project Android thực tế ngay trong commit đầu tiên có mã nguồn.
       - name: Build Rust cho Android (arm64-v8a, x86_64)
         if: steps.detect.outputs.rust == 'true' && steps.detect.outputs.android == 'true'
+        env:
+          # Căn trang 16 KB cho Android 15+ (yêu cầu của Google Play từ 11/2025).
+          RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
         run: |
           cargo ndk -t arm64-v8a -t x86_64 \
             -o android/app/src/main/jniLibs \
@@ -105,9 +130,18 @@ jobs:
       - name: Build APK debug
         if: steps.detect.outputs.android == 'true'
         working-directory: android
+        run: gradle assembleDebug --no-daemon --stacktrace
+      - name: Kiểm tra APK không xin quyền INTERNET
+        if: steps.detect.outputs.android == 'true'
         run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          APK=$(ls android/app/build/outputs/apk/debug/*.apk | head -n 1)
+          echo "APK: $APK"
+          "$ANDROID_HOME/build-tools/${ANDROID_BUILD_TOOLS}/aapt2" dump permissions "$APK" > /tmp/noffice-permissions.txt
+          cat /tmp/noffice-permissions.txt
+          if grep -q "android.permission.INTERNET" /tmp/noffice-permissions.txt; then
+            echo "LỖI: APK xin quyền INTERNET — trái quy tắc ngoại tuyến của Noffice." >&2
+            exit 1
+          fi
       - name: Upload APK debug
         if: steps.detect.outputs.android == 'true'
         uses: actions/upload-artifact@v4

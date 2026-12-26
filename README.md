@@ -5,7 +5,7 @@
 
 Ứng dụng Android **chỉ xem** tệp Word (`.docx`), PDF, bảng tính (`.xlsx`, `.csv`) và PowerPoint (`.pptx`). Lõi xử lý viết bằng **Rust**, giao diện mỏng bằng Kotlin/Jetpack Compose. Hoàn toàn ngoại tuyến, không xin quyền ghi, không thu thập dữ liệu.
 
-> **Trạng thái (2026-12-26):** repo mới có tài liệu thiết kế, chưa có mã nguồn và chưa có APK. Goal hoàn thiện: xem [`doc/09-goal.md`](doc/09-goal.md).
+> **Trạng thái (2026-12-26, Giai đoạn 1):** đã có khung Rust (`crates/office-*`), cầu nối JNI và app Compose mở được **TXT/Markdown**; PDF, XLSX/CSV, DOCX, PPTX đang được làm tuần tự (xem [`doc/06-lo-trinh.md`](doc/06-lo-trinh.md)). CI build APK debug và đăng lên Artifacts. Goal hoàn thiện: [`doc/09-goal.md`](doc/09-goal.md).
 
 ## Tài liệu
 
@@ -15,7 +15,31 @@
 
 ## Build
 
-Chỉ build trên **GitHub Actions** (`.github/workflows/ci.yml`); không build trên điện thoại. Khi mã nguồn được thêm vào, workflow sẽ tự chạy kiểm tra Rust và build APK debug rồi đăng lên mục Artifacts của lần chạy.
+Chỉ build trên **GitHub Actions** (`.github/workflows/ci.yml`) hoặc máy phát triển được phép; **không** build trên điện thoại đang dùng (xem `AGENTS.md`).
+
+- Job `rust`: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`.
+- Job `android`: cài JDK 17, Android SDK 35, NDK 27.2.12479018, Gradle 8.10.2 (không commit wrapper jar), dựng `.so` cho `arm64-v8a` + `x86_64` bằng `cargo-ndk`, rồi `gradle assembleDebug`; kiểm tra APK không có quyền `INTERNET`; đăng APK debug ở mục **Artifacts** (`noffice-debug-apk`).
+
+Lệnh build thủ công trên máy phát triển (không chạy trên điện thoại):
+
+```sh
+cargo ndk -t arm64-v8a -t x86_64 -o android/app/src/main/jniLibs build --release -p office-ffi
+gradle -p android assembleDebug
+```
+
+Công cụ desktop để kiểm tra nhanh: `cargo run -p office-cli -- info|html|render|viewport <tệp> …`.
+
+## Cấu trúc nhanh
+
+- `crates/office-ir`: Document IR (`Flow`, `Paged`, `Sheet`, `PdfRef`) có `schema_version`.
+- `crates/office-common`: `OfficeError`, `Limits`, `DocSource`, zip/XML an toàn, trait `FormatHandler`.
+- `crates/office-txt`: đọc TXT và Markdown → Flow.
+- `crates/office-render`: Flow → HTML/CSS an toàn (các renderer khác thêm ở GĐ 3–5).
+- `crates/office-core`: `Engine`, registry định dạng, session, DTO JSON, tính viewport bảng tính.
+- `crates/office-ffi`: cầu nối JNI (`liboffice_ffi.so`); `crates/office-cli`: công cụ desktop.
+- `android/`: app Kotlin + Jetpack Compose (không quyền `INTERNET`, WebView chỉ đọc cho Flow).
+
+Giới hạn đã biết ở GĐ 1: chỉ mở TXT (UTF-8/UTF-16 có BOM) và Markdown tập con; chưa hỗ trợ CP1258, PDF, Office, tệp mã hóa; UI chưa có "mở gần đây"; kiểm thử trên thiết bị thật chưa thực hiện.
 
 ## Giấy phép
 

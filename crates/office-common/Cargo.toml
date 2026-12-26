@@ -1,0 +1,13 @@
+[package]
+name = "office-common"
+description = "Kiểu dùng chung: lỗi, giới hạn, nguồn tài liệu, zip/XML an toàn, trait handler"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+office-ir = { path = "../office-ir" }
+thiserror.workspace = true
+zip.workspace = true
+roxmltree.workspace = true

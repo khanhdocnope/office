@@ -14,7 +14,7 @@
 | GĐ | Tên | Kết quả chính | Ước lượng |
 |---|---|---|---|
 | 0 | Tài liệu & quy tắc | `doc/`, `AGENTS.md` (đang ở đây) | xong |
-| 1 | Khung xương + nhát cắt TXT | Workspace crate, IR, FFI UniFFI, app Compose mở tệp TXT qua SAF, CI xanh | 1–2 tuần |
+| 1 | Khung xương + nhát cắt TXT | Workspace crate, IR, FFI JNI, app Compose mở tệp TXT qua SAF, CI xanh | 1–2 tuần |
 | 2 | PDF | PdfEngine + hayro, PdfView cuộn/zoom/nhảy trang, cache bitmap, golden ảnh | 1–2 tuần |
 | 3 | Bảng tính XLSX/CSV | Sheet IR, đọc calamine + XML thô, SheetView ảo hóa, copy ô | 2–4 tuần |
 | 4 | Word DOCX | Flow IR, đọc OOXML, Flow→HTML, FlowView WebView khóa cứng | 2–4 tuần |
@@ -35,10 +35,10 @@
 Việc:
 
 - Tạo workspace Cargo: `office-ir`, `office-common`, `office-core`, `office-txt`, `office-render` (chỉ HTML Flow), `office-ffi`, `office-cli`; project `android/` với Compose tối thiểu.
-- IR v1 (Flow tối giản), `DocSource` (Fd/Bytes), `Limits`, `OfficeError`, `FormatRegistry` + `Capability`.
-- Facade UniFFI `OfficeEngine`: `open`, `info`, `flow_html`, `close`, `api_version`.
-- Android: nhận `ACTION_VIEW`/`ACTION_OPEN_DOCUMENT`, `dup()` fd, màn hình `FlowView` (WebView khóa cứng), màn hình lỗi.
-- CI (`ubuntu-latest`, GitHub Actions — `.github/workflows/ci.yml`): `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test` cho crate thuần Rust; dựng `.so` bằng `cargo-ndk` (arm64 + x86_64); `./gradlew assembleDebug` + unit test Kotlin; upload APK debug làm artifact. Chưa chạy instrumentation trên thiết bị thật. (Job `rust`/`android` trong `ci.yml` đã có khung, tự bật khi `Cargo.toml`/`android/gradlew` xuất hiện; tên package/crate và đường dẫn `.so` phải khớp khi tạo project.)
+- IR v1 đủ 4 loại (Flow tối giản dùng ngay; Paged/Sheet/PdfRef có kiểu nhưng chưa có handler), `DocSource` (đường dẫn tệp + giới hạn kích thước), `Limits`, `OfficeError`, `FormatRegistry` + `FormatHandler` (trait mở rộng E1/E3), handler TXT + Markdown.
+- Cầu nối JNI viết tay (ADR-010): `office-ffi` cdylib `liboffice_ffi.so` + Kotlin `core/NativeBridge`/`core/OfficeEngine`; các hàm `nativeApiVersion`, `nativeOpen`, `nativeClose`, `nativeRenderPage`, `nativeFlowHtml`, `nativeAsset`, `nativeViewport`.
+- Android: nhận `ACTION_VIEW`/`ACTION_SEND`/`OpenDocument`, sao chép URI vào `cacheDir/open/current` rồi truyền đường dẫn; màn hình `HomeScreen`, `DocumentScreen`, `FlowView` (WebView khóa cứng), `ErrorScreen`; không quyền `INTERNET`.
+- CI (`ubuntu-latest`, GitHub Actions — `.github/workflows/ci.yml`): `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test --workspace`; dựng `.so` bằng `cargo-ndk` (arm64-v8a + x86_64, NDK 27.2.12479018, cờ căn trang 16 KB); cài Gradle 8.10.2 trên CI (không commit wrapper jar), `gradle assembleDebug`; kiểm tra APK bằng `aapt2` không có quyền `INTERNET`; upload APK debug làm artifact. **Chưa có unit test Kotlin riêng**, chưa chạy instrumentation trên thiết bị thật.
 
 Tiêu chí hoàn thành:
 
@@ -65,8 +65,8 @@ Tiêu chí hoàn thành:
 
 Việc:
 
-- `office-xlsx` → `SheetDoc`: giá trị + chuỗi hiển thị qua `calamine`; bổ sung `quick-xml` cho style, merge, độ rộng cột/chiều cao dòng, ẩn/hiện, freeze, ngày 1904, tên sheet; xử lý công thức = giá trị cache (không có cache → đánh dấu).
-- `office-render::sheet`: `ViewportRequest → ViewportDto`; đo độ rộng cột theo font mặc định; LRU trang tính đang xem.
+- `office-xlsx` → `SheetDoc`: giá trị + chuỗi hiển thị qua `calamine`; bổ sung `roxmltree` (DOM có giới hạn nút) cho style, merge, độ rộng cột/chiều cao dòng, ẩn/hiện, freeze, ngày 1904, tên sheet; xử lý công thức = giá trị cache (không có cache → đánh dấu).
+- Viewport bảng tính: `office_core::sheet_view::viewport` hiện đã có DTO + tính kích thước/gộp ô; GĐ 3 hoàn thiện style/định dạng số và tối ưu theo nhu cầu UI.
 - `office-csv` (hoặc trong `office-xlsx`): CSV → `SheetDoc` một trang.
 - Android: `SheetView` ảo hóa (cuộn mượt tới hàng nghìn dòng), thanh chọn sheet, vẽ style cơ bản (đậm/nghiêng/màu/nền/viền/căn lề/xuống dòng), gộp ô, đóng băng, copy giá trị ô.
 - Test: fixtures nhỏ + 1 tệp lớn sinh bằng script (không lưu trong git) để đo hiệu năng trên CI.

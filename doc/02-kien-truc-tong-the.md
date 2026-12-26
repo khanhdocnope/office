@@ -2,7 +2,7 @@
 
 ## 2.1 Quyết định kiến trúc cốt lõi: Rust core + vỏ Kotlin mỏng
 
-**Chọn: lai (hybrid).** Toàn bộ logic nằm trong Rust (`office-*`), giao diện là app Android Kotlin + Jetpack Compose mỏng, gọi Rust qua **UniFFI**.
+**Chọn: lai (hybrid).** Toàn bộ logic nằm trong Rust (`office-*`), giao diện là app Android Kotlin + Jetpack Compose mỏng, gọi Rust qua **cầu nối JNI viết tay** (ADR-010).
 
 Lý do:
 
@@ -14,7 +14,7 @@ Các phương án đã cân nhắc:
 
 | Phương án | Ưu | Nhược | Kết luận |
 |---|---|---|---|
-| **Kotlin/Compose + Rust core (UniFFI)** | SAF/Intent/WebView có sẵn; Rust giữ logic; hệ sinh thái chín | Hai ngôn ngữ, cần sinh binding | **Chọn** |
+| **Kotlin/Compose + Rust core (JNI)** | SAF/Intent/WebView có sẵn; Rust giữ logic; hệ sinh thái chín | Hai ngôn ngữ, phải giữ khớp tên hàm JNI | **Chọn** |
 | UI thuần Rust (Slint / Dioxus / egui + android-activity) | Một ngôn ngữ | Tích hợp SAF/Intent/IME/accessibility/WebView còn giày dép; APK lớn hơn; ít ví dụ sản xuất | Để mở, không loại vĩnh viễn |
 | Flutter/React Native + Rust | UI nhanh | Thêm runtime nặng, trái tinh thần "gọn, Rust" | Loại |
 | WebView + WASM | Đa nền tảng | Hiệu năng/kích thước tệ, khó xử lý PDF lớn | Loại |
@@ -26,13 +26,14 @@ Các phương án đã cân nhắc:
 │  MainActivity (ACTION_VIEW / OPEN_DOCUMENT)   DocumentScreen   RecentScreen             │
 │  ─ PdfView (bitmap cuộn, zoom)  ─ SlideView (bitmap)  ─ SheetView (lưới ảo hóa)         │
 │  ─ FlowView (WebView: HTML do Rust sinh)        ─ ErrorView / UnsupportedView            │
-│  SAF → ParcelFileDescriptor (dup) → fd; hiển thị bitmap; gọi coroutine IO/Default        │
+│  SAF/Intent → sao chép vào cacheDir → đường dẫn; gọi coroutine IO/Default                │
 └───────────────────────────────────────────┬──────────────────────────────────────────────┘
-                                            │  UniFFI (Kotlin sinh tự động)
+                                            │  JNI (NativeBridge — viết tay)
 ┌───────────────────────────────────────────▼──────────────────────────────────────────────┐
-│ office-ffi — facade OfficeEngine                                                          │
-│  open(fd, len, hint) / close / info / render_page / flow_html / sheet_viewport / cancel   │
-│  chặn panic (catch_unwind), bọc lỗi, đổi handle ↔ session, đệm bitmap zero-copy           │
+│ office-ffi — facade JNI hạt lớn (cdylib liboffice_ffi.so)                                 │
+│  nativeOpen(path, name) / nativeClose / nativeRenderPage / nativeFlowHtml / nativeAsset   │
+│  nativeViewport / nativeApiVersion                                                        │
+│  chặn panic (catch_unwind), bọc lỗi JSON, đổi handle ↔ session                            │
 └───────────────────────────────────────────┬──────────────────────────────────────────────┘
 ┌───────────────────────────────────────────▼──────────────────────────────────────────────┐
 │ office-core — điều phối                                                                    │
@@ -46,13 +47,13 @@ Các phương án đã cân nhắc:
 │  → Flow IR    │       │  → Sheet IR    │      │  → Paged IR    │      │  hayro | pdfium │
 └───────┬───────┘       └───────┬────────┘      └───────┬────────┘      └───────┬─────────┘
         └───────────────┬───────┴───────────────────────┘                       │
-                ┌───────▼────────┐   ┌──────────────────────┐   ┌───────────────▼─────────┐
-                │ office-ir      │   │ office-render        │   │ office-html (Flow→HTML) │
-                │ Flow/Paged/    │   │ paged raster (skia +  │   │ office-sheet (viewport) │
-                │ Sheet/PdfRef    │   │ text shaping)        │   │                         │
-                └────────────────┘   └──────────────────────┘   └─────────────────────────┘
-        office-common: DocSource (fd/bytes/file), Limits, OfficeError, mã hóa base64/URI, nén an toàn
-        office-cli (không ship APK): render tài liệu ra PNG/HTML để kiểm thử và soi lỗi trên desktop
+        ┌───────────────┐   ┌──────────────────────────────────────────────────────────────┐
+        │ office-ir     │   │ office-render: Flow→HTML, viewport Sheet, raster Paged       │
+        │ Flow/Paged/   │   │ (tiny-skia + fontdue), cache bitmap                          │
+        │ Sheet/PdfRef  │   └──────────────────────────────────────────────────────────────┘
+        └───────────────┘
+        office-common: DocSource (đường dẫn tệp), Limits, OfficeError, zip/XML an toàn
+        office-cli (không ship APK): info/render PNG/HTML/viewport để kiểm thử và soi lỗi trên desktop
 ```
 
 Quy tắc phụ thuộc (không được vi phạm):
@@ -66,7 +67,7 @@ Quy tắc phụ thuộc (không được vi phạm):
 
 ### 2.3.1 Vỏ Android (Kotlin, mỏng)
 
-- **Nhận tệp**: `ACTION_VIEW` (mở từ app khác), `ACTION_OPEN_DOCUMENT` (trình chọn tệp), chia sẻ `ACTION_SEND` với `stream`. Lấy `ParcelFileDescriptor`, `dup()` fd, chuyển cho Rust. Không sao chép toàn bộ tệp trừ khi nguồn không seek được.
+- **Nhận tệp**: `ACTION_VIEW` (mở từ app khác), `ACTION_OPEN_DOCUMENT` / `OpenDocument` (trình chọn tệp), chia sẻ `ACTION_SEND` với `stream`. Kotlin sao chép URI vào `cacheDir/open/current` (tối đa 320 MB, dọn bản cũ trước khi sao chép) rồi chuyển **đường dẫn** + tên hiển thị cho Rust (ADR-010). Cách này đơn giản, không cần `dup()` fd và tránh lỗi seek trên một số `ContentProvider`.
 - **Màn hình**: `RecentScreen` (tùy chọn, lưu URI + trang cuối), `DocumentScreen` (chọn view theo `DocumentKind` trả về từ Rust), `ErrorView`.
 - **View**:
   - `PdfView` và `SlideView`: hiển thị bitmap RGBA do Rust trả về (Android `Bitmap` bọc bộ nhớ hoặc copy một lần); xử lý cử chỉ zoom/pan/cuộn; yêu cầu trang theo vùng nhìn thấy.
@@ -77,12 +78,20 @@ Quy tắc phụ thuộc (không được vi phạm):
 
 ### 2.3.2 `office-ffi`
 
-- Sinh binding Kotlin bằng **UniFFI** (proc-macro `#[uniffi::export]`). Một đối tượng `OfficeEngine` (hoặc `DocumentHandle`) là toàn bộ bề mặt công khai.
-- Phương thức thô, hạt lớn (coarse-grained): mỗi lời gọi làm trọn một việc (ví dụ `render_page(handle, page, scale, tile)`), tránh hàng nghìn lời gọi FFI nhỏ.
-- Bọc mọi lời gọi trong `catch_unwind`; panic → `OfficeError::Internal` (không bao giờ làm sập tiến trình).
-- Bàn giao bitmap: trả `Vec<u8>` RGBA kèm `width/height/stride`, hoặc con trỏ + destructor để tránh copy (chốt khi triển khai; bắt đầu bằng copy cho đơn giản).
-- Truyền fd: nhận `i32` fd đã `dup`, tự đóng khi session kết thúc; hoặc nhận đường dẫn tới bản sao trong cache nếu nguồn không seek được.
-- Không expose kiểu nội bộ của IR ra Kotlin; Kotlin chỉ thấy DTO phẳng (`DocumentInfo`, `PageInfo`, `CellDto`, `ViewportDto`, `OfficeError`).
+- Cầu nối **JNI viết tay** dùng crate `jni` 0.21 (không dùng UniFFI/JNA — ADR-010). Cdylib `office_ffi` trong `crates/office-ffi`, xuất các hàm `Java_com_khanhdocnope_noffice_core_NativeBridge_*`.
+- Lớp Kotlin `core/NativeBridge` (`object` với `external fun`) là toàn bộ bề mặt công khai; `core/OfficeEngine` chỉ đọc JSON và chuyển kiểu, không chứa logic định dạng.
+- Phương thức thô, hạt lớn (coarse-grained), mỗi lời gọi làm trọn một việc:
+  - `nativeApiVersion(): Int` → `1`
+  - `nativeOpen(path, displayName): String` → JSON `{ok:true, handle, info}` hoặc `{ok:false, error:{kind, message}}`
+  - `nativeClose(handle)`
+  - `nativeRenderPage(handle, page, widthPx, heightPx): ByteArray` → 8 byte header (u32 LE width, height) + RGBA; rỗng nếu lỗi
+  - `nativeFlowHtml(handle): String` → HTML đầy đủ (đã có CSP)
+  - `nativeAsset(handle, assetId): ByteArray?` → ảnh/asset nội bộ
+  - `nativeViewport(handle, sheet, r0, r1, c0, c1): String` → JSON `ViewportDto`
+- Bọc mọi lời gọi trong `catch_unwind`; panic → JSON lỗi `internal` hoặc mảng rỗng (không bao giờ làm sập tiến trình). Profile release giữ `panic = "unwind"`.
+- Bàn giao bitmap: trả `jbyteArray` (copy) gồm 8 byte kích thước + RGBA; đủ nhanh cho MVP, có thể tối ưu zero-copy sau.
+- Mở tệp theo **đường dẫn** tới bản sao trong `cacheDir` (ADR-010); `office-core` giữ registry session `HashMap<u64, Arc<Session>>` với id tăng dần.
+- Không expose kiểu nội bộ của IR ra Kotlin; Kotlin chỉ thấy DTO phẳng (`DocumentInfo`, `PageInfo`, `SheetInfo`, `CellDto`, `ViewportDto`).
 
 ### 2.3.3 `office-core`
 
@@ -105,16 +114,17 @@ Mỗi crate: một `FormatHandler` + bộ đọc + bộ chuyển sang IR. Không
 ### Mở tài liệu
 
 ```
-Người dùng chạm tệp / "Mở bằng"
-  → Activity nhận Intent → lấy fd (dup) + kích thước nếu có
-  → OfficeEngine.open(fd, len_hint, tên_gợi_ý)            [coroutine IO/Default]
-      1. DocSource: bọc fd thành Read + Seek, có bộ đếm byte đã đọc
-      2. FormatRegistry.probe(nguồn): đọc tối đa N KB đầu → FormatId (không tin đuôi tệp)
-      3. handler.open(DocSource, Limits, CancellationToken) → DocumentIr
+Người dùng chạm tệp / "Mở bằng" / "Mở tệp"
+  → Activity nhận Intent (VIEW / SEND / OpenDocument) → lấy URI
+  → Kotlin sao chép URI vào cacheDir/open/current + lấy tên hiển thị   [Dispatchers.IO]
+  → NativeBridge.nativeOpen(đường_dẫn, tên_hiển_thị) → office-core Engine::open
+      1. DocSource: kiểm tra tệp thường + giới hạn kích thước (300 MiB)
+      2. FormatRegistry: thử handler theo đuôi/gợi ý; handler probe nội dung (magic bytes/văn bản)
+      3. handler.open(DocSource, OpenContext{limits, cancel}) → DocumentIr
            • lỗi mềm (đối tượng lạ, font thiếu, …) → Warnings
            • lỗi cứng → OfficeError
-      4. Session tạo handle ổn định (u64) + Capabilities
-  → Kotlin nhận DocumentInfo { kind, pages/sheets/slides, title, capabilities, warnings }
+      4. Session tạo handle ổn định (u64), lưu vào registry
+  → Kotlin nhận JSON { ok, handle, info { kind, format, title, pages/sheets/slides, warnings } }
   → DocumentScreen chọn PdfView / SlideView / SheetView / FlowView
 ```
 
@@ -152,7 +162,7 @@ pub enum OfficeError {
 WebView chỉ render HTML **do Rust sinh ra từ IR**, không render HTML lấy từ tệp:
 
 - `javaScriptEnabled = false`; không thêm JS bridge; chặn mọi điều hướng (`shouldOverrideUrlLoading` → chặn, trừ URL nội bộ đã cho phép).
-- Không bật `allowFileAccess`/`allowContentAccess`; ảnh được phục vụ qua `shouldInterceptRequest` với một scheme riêng (`https://noffice.invalid/asset/<id>`) ánh xạ tới bộ nhớ hoặc tệp cache nội bộ do Rust cấp.
+- Không bật `allowFileAccess`/`allowContentAccess`, tắt DOM storage/database, `blockNetworkLoads = true`; ảnh được phục vụ qua `shouldInterceptRequest` tại `https://noffice.invalid/asset/<id>` (URL tương đối `/asset/<id>` trong HTML, base URL là `https://noffice.invalid/`) ánh xạ tới `nativeAsset(handle, id)`; mọi yêu cầu khác bị chặn (403). Liên kết (`shouldOverrideUrlLoading`) luôn bị chặn.
 - CSP trong HTML: `default-src 'none'; img-src https://noffice.invalid; style-src 'unsafe-inline'` (CSS do Rust sinh, không chứa nội dung tệp chưa kiểm soát ngoài giá trị đã escape).
 - Mọi chuỗi từ tệp được escape HTML; URL trong tệp (hyperlink) chỉ hiển thị dưới dạng văn bản, không tự mở (có thể mở bằng ý định người dùng ở giai đoạn sau).
 - Không dùng `loadDataWithBaseURL` với nội dung lớn; dùng luồng tài nguyên qua bộ chặn để tránh giới hạn kích thước URL.
@@ -163,27 +173,30 @@ WebView chỉ render HTML **do Rust sinh ra từ IR**, không render HTML lấy 
 - **Tải lười**: PDF không nạp toàn bộ trang vào bộ nhớ; XLSX đọc trang tính khi được chọn (nếu thư viện cho phép), không dựng toàn bộ lưới; PPTX chỉ dựng và render slide được yêu cầu nếu bộ đọc tổ chức được theo slide.
 - **Ngân sách bộ nhớ**: cache bitmap có giới hạn byte (ví dụ 64–128 MB, chốt khi đo); trang quá lớn được render theo ô (tile). Bitmap dùng `ARGB_8888`/RGBA; cân nhắc RGB_565 cho trang chỉ có nội dung đen trắng nếu đo thấy cần.
 - **Hủy**: mọi tác vụ dài nhận `CancellationToken` (AtomicBool + kiểm tra định kỳ trong vòng lặp giải nén/parse/render).
-- **Kích thước APK**: profile release LTO, `panic=abort` ở crate FFI (nhưng vẫn `catch_unwind` ở biên nếu dùng unwind — chọn một chiến lược và ghi rõ), `strip`, cắt ABI theo `abiFilters`, `opt-level = "s"` cho crate không nhạy cảm hiệu năng.
+- **Kích thước APK**: profile release `opt-level = "s"`, LTO mỏng, `codegen-units = 1`, `strip = "symbols"`, `panic = "unwind"` (bắt buộc để `catch_unwind` ở biên FFI có tác dụng — đã chốt trong `Cargo.toml`), chỉ build 2 ABI `arm64-v8a` + `x86_64`; liên kết căn trang 16 KB bằng `-Wl,-z,max-page-size=16384`.
 
-## 2.8 Cấu trúc workspace dự kiến (khi bắt đầu viết code)
+## 2.8 Cấu trúc workspace (hiện trạng từ GĐ 1)
 
 ```
 office/
 ├─ AGENTS.md
-├─ doc/                         # tài liệu thiết kế (bây giờ)
+├─ doc/                         # tài liệu thiết kế
 ├─ Cargo.toml                   # workspace
 ├─ crates/
-│  ├─ office-ir/                # IR thuần + serde, schema_version
-│  ├─ office-common/            # DocSource, Limits, OfficeError, nén an toàn, tiện ích
-│  ├─ office-docx/  office-txt/           # handler → Flow IR
-│  ├─ office-xlsx/               # handler → Sheet IR
-│  ├─ office-pptx/               # handler → Paged IR
-│  ├─ office-pdf/               # PdfEngine trait + hayro (+ pdfium feature)
-│  ├─ office-render/            # raster Paged, HTML Flow, viewport Sheet, cache
-│  ├─ office-core/              # registry, session, command
-│  ├─ office-ffi/               # UniFFI cdylib
-│  └─ office-cli/               # công cụ desktop, không vào APK
-├─ android/                     # project Gradle: app/ (Kotlin + Compose)
+│  ├─ office-ir/                # IR thuần + schema_version (chưa cần serde)
+│  ├─ office-common/            # DocSource, Limits, OfficeError, zip/XML an toàn, trait FormatHandler
+│  ├─ office-txt/               # TXT + Markdown → Flow IR
+│  ├─ office-render/            # Flow → HTML; (GĐ 3–5) viewport Sheet, raster Paged
+│  ├─ office-core/              # registry, session, Engine, DTO, viewport
+│  ├─ office-ffi/               # JNI cdylib `office_ffi` (liboffice_ffi.so)
+│  ├─ office-cli/               # công cụ desktop, không vào APK
+│  └─ (GĐ 2–5) office-pdf/, office-xlsx/, office-docx/, office-pptx/
+├─ android/                     # project Gradle Kotlin DSL: app/ (Kotlin + Compose)
+│  ├─ settings.gradle.kts, build.gradle.kts, gradle.properties
+│  └─ app/src/main/…            # Manifest (không INTERNET), Kotlin, res, jniLibs/ (do CI sinh)
 ├─ tests/fixtures/              # tệp mẫu + giấy phép, ảnh golden (do CI sinh)
-└─ .github/workflows/           # CI: cargo fmt/clippy/test, build .so, Gradle assembleDebug, golden
+└─ .github/workflows/ci.yml     # docs + Rust (fmt/clippy/test) + Android (cargo-ndk, Gradle, APK)
 ```
+
+- Không commit Gradle wrapper jar (nhị phân): CI dùng `gradle/actions/setup-gradle@v4` với Gradle 8.10.2 (ADR-010).
+- `tests/fixtures/` và `office-pdf/…` sẽ được tạo khi làm các giai đoạn tương ứng.

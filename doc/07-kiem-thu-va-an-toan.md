@@ -9,7 +9,7 @@ Mọi tệp mở đều được đối xử như dữ liệu độc hại. Các
 1. **Probe** chỉ đọc tối đa vài KB đầu (ví dụ 8 KB) — không tin đuôi tệp/MIME, nhưng dùng đuôi làm gợi ý khi magic không rõ.
 2. **Lớp nguồn (`DocSource`)** đếm số byte đã đọc, kiểm tra kích thước tối đa trước khi làm gì.
 3. **Lớp giải nén an toàn** (bọc `zip`): tổng byte giải nén tối đa, số mục tối đa, tỉ lệ nén tối đa cho từng mục, từ chối đường dẫn tuyệt đối/`..`, không bao giờ giải nén ra đường dẫn do tệp chỉ định (chỉ đọc vào bộ nhớ hoặc tên nội bộ do mình sinh).
-4. **Lớp XML**: `quick-xml` không giải mã thực thể ngoài; từ chối `DOCTYPE`/thực thể tùy chỉnh; giới hạn độ sâu lồng nhau và kích thước văn bản một nút.
+4. **Lớp XML**: `roxmltree` (DOM chỉ đọc) với `allow_dtd = false`, tự soi byte đầu để từ chối `DOCTYPE`/`ENTITY`, giới hạn `nodes_limit`; kích thước một mục XML tối đa 64 MiB. (Có thể thêm `quick-xml` streaming cho tài liệu XML rất lớn ở giai đoạn sau.)
 5. **Lớp phân tích**: mọi vòng lặp phụ thuộc dữ liệu phải có kiểm tra `CancellationToken` định kỳ và giới hạn số lượng (trang, slide, ô, shape, đoạn, ảnh).
 6. **Lớp giải mã ảnh**: kiểm tra kích thước ảnh trước khi giải mã; giới hạn pixel tối đa (ví dụ 50 MPixel — chốt khi đo); không hỗ trợ định dạng ảnh lạ.
 7. **Biên FFI**: `catch_unwind` quanh mọi lời gọi, biến panic thành `OfficeError::Internal`; không rò rỉ handle (đóng trong `close` và khi `Drop`).
@@ -37,6 +37,8 @@ Mọi tệp mở đều được đối xử như dữ liệu độc hại. Các
 
 Các con số trên là **điểm khởi đầu**, sẽ chỉnh sau khi đo thực tế trên CI/thiết bị; mọi thay đổi phải cập nhật bảng này.
 
+Từ GĐ 1, `office_common::Limits::default()` đã cài các giới hạn dùng được ngay: tệp 300 MiB, tổng giải nén 1 GiB, 10.000 mục zip, mục đơn 256 MiB, tỉ lệ nén 200:1, XML 64 MiB, `nodes_limit` 3.000.000, văn bản 64 MiB, tổng asset 512 MiB, ảnh 50 MPixel, 10.000 trang, 2.000 slide, 200 sheet, 5.000.000 ô/sheet, 5.000 shape/slide, cạnh bitmap 4096 px, cache 96 MiB. Các giới hạn thời gian và cắt bớt theo từng parser sẽ áp dụng khi làm định dạng tương ứng.
+
 ## 7.2 Các tầng kiểm thử
 
 | Tầng | Chạy ở đâu | Nội dung |
@@ -44,8 +46,8 @@ Các con số trên là **điểm khởi đầu**, sẽ chỉnh sau khi đo th�
 | Unit test Rust | CI (Linux host) | Parse từng phần nhỏ (XML→IR), tính viewport, định dạng số/ngày, escape HTML, lớp Limits, xử lý lỗi |
 | Test tích hợp crate | CI | Mở từng fixture → kiểm tra `DocumentIr` (hoặc JSON snapshot), số trang/sheet/slide, warnings |
 | Golden ảnh | CI | `office-cli render` ra PNG; so sánh với ảnh chuẩn (ngưỡng khác biệt pixel + tỉ lệ %), lưu diff khi lệch |
-| Test FFI | CI | Gọi facade từ Kotlin/JVM (nếu UniFFI cho phép test host) hoặc test Rust của lớp bọc; kiểm tra không panic, handle hợp lệ |
-| Unit test Kotlin | CI (JVM) | Ánh xạ lỗi → thông báo, chuyển Intent → URI, chuyển bitmap, trạng thái màn hình |
+| Test FFI | CI + thiết bị | Unit test Rust cho JSON/DTO và `catch_unwind`; CI kiểm tra biên dịch `.so` (arm64-v8a, x86_64) và APK; gọi JNI thật trên emulator/thiết bị (GĐ 2+ và GĐ 6) |
+| Unit test Kotlin | CI (JVM) | Ánh xạ lỗi → thông báo, chuyển JSON → DTO, sao chép URI → cache (sẽ thêm; GĐ 1 chưa có) |
 | UI test Android | CI (emulator, nếu hạ tầng cho phép; tối thiểu thủ công) | Mở tệp mẫu, cuộn, đóng, xoay màn hình |
 | Fuzz | CI theo lịch (nightly) | `cargo-fuzz` cho probe, zip-reader, parser XML→IR, lớp giới hạn; mục tiêu không panic/OOM |
 | Benchmark | CI theo lịch | Thời gian mở/render, bộ nhớ đỉnh; so với ngưỡng đã chốt |
@@ -80,7 +82,7 @@ Các con số trên là **điểm khởi đầu**, sẽ chỉnh sau khi đo th�
 
 - Manifest **không** có `INTERNET`; không thư viện mạng.
 - Không xin quyền đọc/ghi bộ nhớ; chỉ dùng URI do người dùng cấp qua SAF/Intent. Nếu cần lưu "mở gần đây", xin quyền truy cập lâu dài cho đúng URI đó (`takePersistableUriPermission`) và cho phép xóa lịch sử.
-- Cache chỉ trong `cacheDir` nội bộ (nếu có ghi ảnh/HTML tạm) và bị xóa khi đóng tài liệu hoặc khi hệ thống thu hồi; không ghi ra bộ nhớ ngoài.
+- Bản sao tệp đang mở và mọi tệp tạm chỉ nằm trong `cacheDir` nội bộ (`cacheDir/open/current`), được xóa khi đóng tài liệu hoặc khi mở tệp mới, và bị hệ thống thu hồi khi cần; không ghi ra bộ nhớ ngoài.
 - Không log nội dung tài liệu; log gỡ lỗi chỉ có mã lỗi/cảnh báo và tên định dạng, tắt trong bản phát hành.
 - Chính sách riêng tư ngắn gọn: "Ứng dụng không thu thập, không truyền, không lưu trữ dữ liệu của bạn ra ngoài thiết bị."
 

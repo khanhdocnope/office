@@ -6,7 +6,7 @@ Mỗi quyết định ghi theo mẫu: bối cảnh → quyết định → hệ 
 
 ### ADR-001 — Rust core + vỏ Kotlin/Compose mỏng (2026-12-26)
 - **Bối cảnh**: yêu cầu "dùng Rust làm app" trên Android, chỉ xem, gọn, có cửa sau nâng cấp.
-- **Quyết định**: toàn bộ logic (nhận dạng, đọc, IR, bố cục, render, giới hạn) viết bằng Rust; giao diện là Kotlin + Jetpack Compose mỏng gọi qua UniFFI.
+- **Quyết định**: toàn bộ logic (nhận dạng, đọc, IR, bố cục, render, giới hạn) viết bằng Rust; giao diện là Kotlin + Jetpack Compose mỏng gọi qua cầu nối FFI (cơ chế cụ thể chốt ở ADR-010: JNI viết tay).
 - **Hệ quả**: hai ngôn ngữ và một lớp sinh binding; UI gọi facade `OfficeEngine` hạt lớn. Đổi sang UI thuần Rust sau này = viết vỏ mới, không đổi core.
 
 ### ADR-002 — Bốn loại IR, bốn chiến lược render (2026-12-26)
@@ -49,10 +49,18 @@ Mỗi quyết định ghi theo mẫu: bối cảnh → quyết định → hệ 
 - **Quyết định**:
   - Tên app **Noffice**; package dự kiến `com.khanhdocnope.noffice`; giấy phép **MIT** (file `LICENSE`, giữ bản quyền `khanhdocnope`).
   - Kho mã `origin` = <https://github.com/khanhdocnope/office>, nhánh chính `main`; đổi toàn bộ tên tạm trong tài liệu thành **Noffice**.
-  - Build/test trên **GitHub Actions** (`.github/workflows/ci.yml`): job `docs` luôn chạy; job `rust` và `android` tự bật khi có `Cargo.toml`/`android/gradlew`; APK debug tải từ artifact.
+  - Build/test trên **GitHub Actions** (`.github/workflows/ci.yml`): job `docs` luôn chạy; job `rust` và `android` tự bật khi có `Cargo.toml`/`android/settings.gradle.kts` (điều kiện thứ hai cập nhật bởi ADR-010); APK debug tải từ artifact.
   - **Mỗi thay đổi/nâng cấp = đúng 1 commit** (Conventional Commits), tự chứa, đẩy lên `origin main`; không gộp thay đổi không liên quan, không tách một thay đổi logic ra nhiều commit. Ghi thành quy tắc cứng trong `AGENTS.md` mục 3.
   - Định nghĩa "app hoàn thiện" và tiêu chí chấp nhận G1–G6 nằm ở `doc/09-goal.md`.
-- **Hệ quả**: mọi thay đổi sau này phải giữ đúng ba ràng buộc: tên Noffice, giấy phép MIT cho toàn bộ mã nguồn/tài liệu mới (thư viện bên thứ ba phải tương thích MIT), và lịch sử commit sạch một-commit-một-thay-đổi. Job Android trong `ci.yml` hiện là khung theo cấu trúc dự kiến, sẽ chỉnh cho khớp project thực tế ngay trong commit đầu tiên có mã nguồn.
+- **Hệ quả**: mọi thay đổi sau này phải giữ đúng ba ràng buộc: tên Noffice, giấy phép MIT cho toàn bộ mã nguồn/tài liệu mới (thư viện bên thứ ba phải tương thích MIT), và lịch sử commit sạch một-commit-một-thay-đổi.
+
+### ADR-010 — Cầu nối JNI viết tay thay UniFFI; mở tệp theo đường dẫn bản sao trong cacheDir; không commit Gradle wrapper (2026-12-26)
+- **Bối cảnh**: GĐ 1 cần cầu nối Rust ↔ Kotlin ổn định, ít công cụ trên CI. UniFFI kéo theo runtime/JNA và bước sinh binding; truyền fd qua JNI (`dup`) phức tạp và một số `ContentProvider` không seek được; không nên commit `gradle-wrapper.jar` (tệp nhị phân) vào repo.
+- **Quyết định**:
+  - Dùng crate `jni` 0.21 + hàm `#[no_mangle] extern "system"` viết tay trong `office-ffi` (cdylib `liboffice_ffi.so`), khớp lớp Kotlin `core/NativeBridge` (`object` với `external fun`): `nativeApiVersion`, `nativeOpen`, `nativeClose`, `nativeRenderPage`, `nativeFlowHtml`, `nativeAsset`, `nativeViewport`. Giao thức: JSON cho dữ liệu có cấu trúc, HTML cho Flow, mảng byte (8 byte header width/height LE + RGBA) cho bitmap; mọi cửa vào bọc `catch_unwind`.
+  - Kotlin sao chép URI vào `cacheDir/open/current` (tối đa 320 MB), truyền **đường dẫn** + tên hiển thị cho Rust; xóa bản sao khi đóng tài liệu hoặc mở tệp mới.
+  - Không commit `gradlew`/`gradle-wrapper.jar`; CI cài Gradle 8.10.2 bằng `gradle/actions/setup-gradle@v4`, phát hiện project Android qua `android/settings.gradle.kts`, cài NDK 27.2.12479018 và dựng `.so` với `RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384"` (trang 16 KB). Thêm bước kiểm tra `aapt2 dump permissions` để chặn APK có quyền `INTERNET`.
+- **Hệ quả**: bớt một tầng sinh code, APK không kéo JNA; đổi lại tên hàm JNI phải khớp giữa Rust và Kotlin (dễ sai nếu đổi tên lớp/hàm) và `OfficeEngine.kt` tự chuyển JSON. UniFFI vẫn có thể quay lại nếu bề mặt FFI lớn nhanh. Mở tệp tốn thêm cache tạm bằng kích thước tệp (đã chặn ở 300 MiB) nhưng đơn giản, ổn định hơn. Cập nhật ADR-001, ADR-009 và doc/02, 05, 06, 07, 09.
 
 ## 8.2 Rủi ro và biện pháp
 
@@ -64,7 +72,7 @@ Mỗi quyết định ghi theo mẫu: bối cảnh → quyết định → hệ 
 | R4 | Bảng tính lớn gây tốn RAM/thời gian | Trung bình | Trung bình | Nạp theo trang tính, viewport query, `Limits`, cắt bớt có cảnh báo |
 | R5 | Tệp độc hại (zip bomb, XML bomb, ảnh huge) | Trung bình | Cao | Lớp giải nén an toàn, Limits, fuzz, catch_unwind, không JS/OLE/macro |
 | R6 | WebView rò rỉ dữ liệu hoặc bị lợi dụng | Thấp | Cao | Chỉ nạp HTML tự sinh, tắt JS, CSP, chặn điều hướng, review mỗi thay đổi FlowView |
-| R7 | Build Android/NDK/UniFFI tốn thời gian, CI chậm | Trung bình | Trung bình | Nhát cắt dọc sớm ở GĐ 1, cache Gradle/Cargo trên CI, chỉ build ABI cần thiết cho PR |
+| R7 | Build Android/NDK/JNI tốn thời gian, CI chậm | Trung bình | Trung bình | Nhát cắt dọc sớm ở GĐ 1, cache Gradle/Cargo trên CI, chỉ build ABI cần thiết cho PR (JNI thay UniFFI — ADR-010) |
 | R8 | Phình APK do nhiều crate/font | Trung bình | Trung bình | Cờ Cargo theo định dạng, LTO/strip, ABI splits, chỉ đóng gói font thật cần |
 | R9 | Yêu cầu trang bộ nhớ 16 KB của Android mới | Trung bình | Cao nếu bỏ qua | Kiểm tra sớm trên emulator/thiết bị phù hợp; tránh thư viện native không tương thích |
 | R10 | Trượt phạm vi (thêm sửa, mạng, tài khoản, tính năng phụ) | Cao | Trung bình | Quy tắc trong `AGENTS.md`, mọi đề xuất vào mục 8.3 và quyết định có ý thức |
@@ -77,10 +85,10 @@ Mỗi quyết định ghi theo mẫu: bối cảnh → quyết định → hệ 
 
 1. ~~Tên app, package, giấy phép dự án~~ — **đã chốt**: Noffice / `com.khanhdocnope.noffice` / MIT.
 2. **UI thuần Rust hay Kotlin/Compose + Rust core?** Tài liệu đang chọn phương án lai (ADR-001). Nếu muốn UI thuần Rust (Slint/Dioxus/egui), cần đổi ADR-001 trước khi viết code.
-3. **Android tối thiểu & ABI**: minSdk dự kiến và có cần `armeabi-v7a` (máy 32-bit) không?
+3. **Android tối thiểu & ABI**: minSdk dự kiến và có cần `armeabi-v7a` (máy 32-bit) không? — *GĐ 1 tạm chốt*: minSdk 26, ABI `arm64-v8a` + `x86_64`; có thể bổ sung `armeabi-v7a` sau nếu cần.
 4. **Máy thật để kiểm thử**: có thiết bị Android arm64 nào để kiểm tra thủ công ngoài emulator CI không?
-5. **Ưu tiên định dạng**: giữ thứ tự PDF → XLSX → DOCX → PPTX, hay đổi (ví dụ DOCX trước XLSX)?
-6. **Có cần hỗ trợ tiếng Việt cho tệp TXT/CSV mã hóa cũ (Windows-1258/CP1258, UTF-16)** ngay từ GĐ 1 không?
+5. **Ưu tiên định dạng**: giữ thứ tự PDF → XLSX → DOCX → PPTX, hay đổi (ví dụ DOCX trước XLSX)? — *GĐ 1 tạm giữ* thứ tự PDF → XLSX/CSV → DOCX → PPTX.
+6. **Có cần hỗ trợ tiếng Việt cho tệp TXT/CSV mã hóa cũ (Windows-1258/CP1258, UTF-16)** ngay từ GĐ 1 không? — *GĐ 1 đã hỗ trợ* UTF-8 (có/không BOM) và UTF-16 LE/BE có BOM; CP1258 chưa hỗ trợ (cần thêm `encoding_rs`).
 7. **PDF mã hóa mật khẩu**: có cần mở PDF có mật khẩu (người dùng tự nhập) không, hay chỉ báo "chưa hỗ trợ"? (Liên quan việc có đóng gói pdfium hay không.)
 8. **Định dạng nhị phân cũ (DOC/XLS/PPT)** có phải yêu cầu bắt buộc cho bản phát hành đầu không?
 9. **"Mở gần đây"**: có cho phép lưu URI + vị trí đọc trên máy không, hay app phải hoàn toàn không lưu gì?

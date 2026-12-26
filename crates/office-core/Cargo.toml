@@ -1,0 +1,15 @@
+[package]
+name = "office-core"
+description = "Lõi điều phối của Noffice: registry định dạng, session, render, giới hạn"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+office-ir = { path = "../office-ir" }
+office-common = { path = "../office-common" }
+office-render = { path = "../office-render" }
+office-txt = { path = "../office-txt" }
+serde = { workspace = true }
+serde_json = { workspace = true }
