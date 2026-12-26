@@ -123,7 +123,7 @@ pub fn viewport(sheet: &Sheet, r0: u32, r1: u32, c0: u32, c1: u32) -> ViewportDt
         for c in c0..=c1 {
             let merge = merges.iter().find(|m| covers(m, r, c));
             if let Some(m) = merge {
-                let origin = (r == m.r0 && c == m.c0);
+                let origin = r == m.r0 && c == m.c0;
                 if origin {
                     let cell = sheet.cells.get(&(r, c));
                     let mut dto = cell_to_dto(r, c, cell);
