@@ -209,10 +209,10 @@ private fun BackButton(onClick: () -> Unit) {
     IconButton(
         onClick = onClick,
         modifier = Modifier
-            .width(48.dp)
+            .size(48.dp)
             .semantics { contentDescription = "Quay lại" },
     ) {
-        Canvas(Modifier.size(20.dp)) {
+        Canvas(Modifier.size(22.dp)) {
             val stroke = 2.dp.toPx()
             val tip = Offset(size.width * 0.3f, size.height * 0.5f)
             drawLine(ink, Offset(size.width * 0.65f, size.height * 0.16f), tip, stroke, StrokeCap.Round)

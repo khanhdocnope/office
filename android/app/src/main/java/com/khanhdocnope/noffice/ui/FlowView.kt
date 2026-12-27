@@ -108,8 +108,13 @@ private fun configureWebView(webView: WebView, handle: Long, html: String, darkT
         override fun shouldInterceptRequest(
             view: WebView?,
             request: WebResourceRequest?,
-        ): WebResourceResponse {
+        ): WebResourceResponse? {
             val url = request?.url
+            val scheme = url?.scheme?.lowercase()
+            // Cho phép WebView tự nạp chuỗi HTML nội bộ từ loadDataWithBaseURL (data:/about:).
+            if (scheme == "data" || scheme == "about") {
+                return null
+            }
             if (url != null && url.host == INTERNAL_HOST && url.path?.startsWith("/asset/") == true) {
                 val id = url.path?.removePrefix("/asset/")?.toIntOrNull()
                 val bytes = if (id != null && id >= 0) {

@@ -56,15 +56,15 @@ impl FormatHandler for DocxHandler {
         let mut archive = open_zip(source, &ctx.limits)?;
 
         // Kiểm tra xem có phải gói DOCX thật không (tránh nhận nhầm XLSX/PPTX khi probe Weak).
-        let doc_xml = match read_xml_entry(&mut archive, "word/document.xml", &ctx.limits, &ctx.cancel)?
-        {
-            Some(xml) => xml,
-            None => {
-                return Err(OfficeError::Unsupported {
-                    hint: Some("gói nén không chứa word/document.xml".into()),
-                });
-            }
-        };
+        let doc_xml =
+            match read_xml_entry(&mut archive, "word/document.xml", &ctx.limits, &ctx.cancel)? {
+                Some(xml) => xml,
+                None => {
+                    return Err(OfficeError::Unsupported {
+                        hint: Some("gói nén không chứa word/document.xml".into()),
+                    });
+                }
+            };
 
         let mut warnings = Vec::new();
         let is_macro = archive.by_name("word/vbaProject.bin").is_ok();
@@ -264,7 +264,10 @@ mod tests {
             panic!("phải là FlowDoc");
         };
         assert_eq!(flow.blocks.len(), 4);
-        assert!(matches!(flow.blocks[0], FlowBlock::Heading { level: 1, .. }));
+        assert!(matches!(
+            flow.blocks[0],
+            FlowBlock::Heading { level: 1, .. }
+        ));
         assert!(matches!(flow.blocks[1], FlowBlock::Paragraph { .. }));
         assert!(matches!(
             flow.blocks[2],

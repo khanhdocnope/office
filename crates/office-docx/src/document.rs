@@ -4,7 +4,9 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::path::Path;
 
-use office_common::{attr, child, descendant, image_mime, read_zip_entry, CancellationToken, Limits, OfficeError};
+use office_common::{
+    attr, child, descendant, image_mime, read_zip_entry, CancellationToken, Limits, OfficeError,
+};
 use office_ir::{
     AssetStore, FlowBlock, FlowDoc, Inline, ParagraphStyle, TableCell, TableRow, TextStyle, Warning,
 };
@@ -90,7 +92,10 @@ impl<'a> ParseCtx<'a> {
     }
 }
 
-pub(crate) fn parse_body(body: Node<'_, '_>, ctx: &mut ParseCtx<'_>) -> Result<FlowDoc, OfficeError> {
+pub(crate) fn parse_body(
+    body: Node<'_, '_>,
+    ctx: &mut ParseCtx<'_>,
+) -> Result<FlowDoc, OfficeError> {
     let mut blocks = Vec::new();
     collect_blocks(body, ctx, &mut blocks, 0)?;
     Ok(FlowDoc { blocks })
@@ -140,8 +145,11 @@ fn parse_paragraph(
         .and_then(|p| child(p, "pStyle"))
         .and_then(|n| attr(n, "val"));
 
-    let mut heading_level = p_style_id
-        .and_then(|id| ctx.styles.heading_level(id).or_else(|| heading_from_style_id(id)));
+    let mut heading_level = p_style_id.and_then(|id| {
+        ctx.styles
+            .heading_level(id)
+            .or_else(|| heading_from_style_id(id))
+    });
     if heading_level.is_none() {
         if let Some(lvl) = ppr
             .and_then(|p| child(p, "outlineLvl"))
@@ -475,7 +483,11 @@ fn parse_table(
         ctx.cancel.check()?;
         let is_header = child(tr, "trPr")
             .and_then(|p| child(p, "tblHeader"))
-            .map(|n| attr(n, "val").map(|v| v != "0" && v != "false").unwrap_or(true))
+            .map(|n| {
+                attr(n, "val")
+                    .map(|v| v != "0" && v != "false")
+                    .unwrap_or(true)
+            })
             .unwrap_or(false);
 
         let mut cells = Vec::new();

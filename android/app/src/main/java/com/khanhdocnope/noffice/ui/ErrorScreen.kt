@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -35,10 +36,16 @@ import com.khanhdocnope.noffice.core.friendlyErrorMessage
 @Composable
 fun ErrorScreen(kind: String, detail: String, onBack: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+        contentAlignment = Alignment.TopCenter,
+    ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .widthIn(max = 560.dp)
             .padding(horizontal = 24.dp, vertical = 20.dp),
     ) {
         Column(
@@ -105,5 +112,6 @@ fun ErrorScreen(kind: String, detail: String, onBack: () -> Unit) {
         ) {
             Text("Quay lại", style = MaterialTheme.typography.titleMedium)
         }
+    }
     }
 }

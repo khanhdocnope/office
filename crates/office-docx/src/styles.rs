@@ -47,8 +47,8 @@ impl StyleSheet {
                     let name = child(node, "name")
                         .and_then(|n| attr(n, "val"))
                         .unwrap_or("");
-                    def.heading_level = heading_from_name(name)
-                        .or_else(|| heading_from_style_id(style_id));
+                    def.heading_level =
+                        heading_from_name(name).or_else(|| heading_from_style_id(style_id));
                     if let Some(ppr) = child(node, "pPr") {
                         if let Some(jc) = child(ppr, "jc").and_then(|n| attr(n, "val")) {
                             def.align = parse_align(jc);
@@ -101,7 +101,11 @@ impl StyleSheet {
         None
     }
 
-    pub fn resolve_run_style(&self, p_style_id: Option<&str>, r_style_id: Option<&str>) -> TextStyle {
+    pub fn resolve_run_style(
+        &self,
+        p_style_id: Option<&str>,
+        r_style_id: Option<&str>,
+    ) -> TextStyle {
         let mut out = self.default_run.clone();
         if let Some(pid) = p_style_id {
             self.apply_chain(&mut out, pid);
@@ -211,7 +215,10 @@ pub(crate) fn parse_align(val: &str) -> Option<Align> {
 fn on_flag(node: Node<'_, '_>) -> bool {
     match attr(node, "val") {
         None => true,
-        Some(v) => !matches!(v.to_ascii_lowercase().as_str(), "0" | "false" | "off" | "none"),
+        Some(v) => !matches!(
+            v.to_ascii_lowercase().as_str(),
+            "0" | "false" | "off" | "none"
+        ),
     }
 }
 
