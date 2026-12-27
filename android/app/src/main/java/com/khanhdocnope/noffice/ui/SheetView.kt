@@ -147,10 +147,14 @@ private fun SheetViewContent(handle: Long, sheets: List<SheetInfo>) {
         frozenVp = null
         loadError = false
         selected = null
-        if (lastSheet.intValue != sheetIndex) {
+        if (lastSheet.intValue >= 0 && lastSheet.intValue != sheetIndex) {
             lastSheet.intValue = sheetIndex
-            hScroll.scrollTo(0)
-            if (totalRows > 0) listState.scrollToItem(0)
+            if (hScroll.value != 0) runCatching { hScroll.scrollTo(0) }
+            if (totalRows > 0 && listState.firstVisibleItemIndex != 0) {
+                runCatching { listState.scrollToItem(0) }
+            }
+        } else if (lastSheet.intValue < 0) {
+            lastSheet.intValue = sheetIndex
         }
         if (totalRows <= 0 || totalCols <= 0) return@LaunchedEffect
         val c0 = colStart.coerceAtLeast(0)
@@ -242,30 +246,26 @@ private fun SheetViewContent(handle: Long, sheets: List<SheetInfo>) {
                 }
             }
         }
+        val sheetBg = if (mainVp != null) Color.White else MaterialTheme.colorScheme.background
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .background(Color.White),
+                .background(sheetBg),
         ) {
             val vp = mainVp
             when {
                 totalRows <= 0 || totalCols <= 0 ->
                     PlaceholderView("Trang tính trống.")
-                vp == null && loadError -> Column(
-                    modifier = Modifier.align(Alignment.Center),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        text = "Không đọc được trang tính này.",
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    TextButton(onClick = { retryKey += 1 }) {
-                        Text("Thử lại")
-                    }
-                }
-                vp == null -> CircularProgressIndicator(
-                    modifier = Modifier.align(Alignment.Center),
+                vp == null && loadError -> InlineErrorView(
+                    title = "Không đọc được trang tính",
+                    message = "Không tải được dữ liệu bảng tính này. Bạn có thể thử mở lại.",
+                    actionLabel = "Thử lại",
+                    onAction = { retryKey += 1 },
+                )
+                vp == null -> LoadingView(
+                    title = "Đang tải trang tính…",
+                    subtitle = "Đang chuẩn bị dữ liệu hiển thị",
                 )
                 else -> {
                     val cellsByPos = remember(vp) {

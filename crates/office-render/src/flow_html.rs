@@ -137,6 +137,26 @@ hr.pagebreak {
   color: #78350f;
 }
 .warn ul { margin: 0.35em 0 0; padding-left: 1.25em; }
+
+html.dark { color-scheme: dark; }
+html.dark body { background: #0e1116; color: #e5e7eb; }
+html.dark .doc { background: #161b22; color: #e5e7eb; box-shadow: none; }
+html.dark h1, html.dark h2, html.dark h3, html.dark h4, html.dark h5 { color: #f8fafc; }
+html.dark h1 { border-bottom-color: #2d333b; }
+html.dark h6 { color: #9ca3af; }
+html.dark .li .marker { color: #60a5fa; }
+html.dark table { border-color: #30363d; }
+html.dark th { background: #1f2630; color: #f1f5f9; }
+html.dark tr:nth-child(even) td { background: #1a2029; }
+html.dark td, html.dark th { border-color: #30363d; }
+html.dark .fallback { background: #1c2128; border-color: #3b424d; color: #cbd5e1; }
+html.dark pre { background: #0d1117; border-color: #30363d; }
+html.dark code { background: #21262d; color: #e6edf3; }
+html.dark blockquote { background: #1b222c; border-left-color: #60a5fa; color: #cbd5e1; }
+html.dark hr { border-top-color: #30363d; }
+html.dark hr.pagebreak { border-top-color: #3b424d; }
+html.dark .link { color: #60a5fa; }
+html.dark .warn { background: #2b2110; border-color: #854d0e; color: #fde68a; }
 @media (prefers-color-scheme: dark) {
   body { background: #0e1116; color: #e5e7eb; }
   .doc { background: #161b22; color: #e5e7eb; box-shadow: none; }

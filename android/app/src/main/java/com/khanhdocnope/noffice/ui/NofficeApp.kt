@@ -170,39 +170,7 @@ fun NofficeApp(incomingUris: Flow<Uri>) {
                 onRemoveRecent = { item -> removeRecent(item) },
                 onClearAllRecents = { clearAllRecents() },
             )
-            AppState.Loading -> Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = colors.surface,
-                    border = BorderStroke(0.5.dp, colors.outlineVariant),
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(horizontal = 32.dp, vertical = 28.dp),
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(34.dp),
-                            strokeWidth = 3.dp,
-                            color = colors.primary,
-                        )
-                        Spacer(Modifier.height(16.dp))
-                        Text(
-                            text = "Đang mở tài liệu…",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = colors.onSurface,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = "Tệp lớn có thể mất vài giây",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
+            AppState.Loading -> LoadingView()
             is AppState.Error -> ErrorScreen(kind = s.kind, detail = s.detail, onBack = { goHome() })
             is AppState.Ready -> {
                 BackHandler(onBack = { goHome() })

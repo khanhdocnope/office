@@ -6,18 +6,15 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import com.khanhdocnope.noffice.core.NativeBridge
@@ -29,13 +26,16 @@ private const val BASE_URL = "https://noffice.invalid/"
 private const val INTERNAL_HOST = "noffice.invalid"
 
 /**
- * Hiển thị tài liệu Flow bằng WebView chỉ đọc:
- * - JavaScript tắt, không truy cập file/content, chặn mạng.
+ * Hiển thị tài liệu Flow (Word / TXT / Markdown) bằng WebView chỉ đọc:
+ * - JavaScript tắt, không truy cập file/content, chặn mạng ngoài.
  * - HTML do Rust sinh (đã escape, có CSP); ảnh nội bộ phục vụ qua
  *   shouldInterceptRequest tại `https://noffice.invalid/asset/<id>`.
+ * - Chèn trực tiếp `class="dark"` lên `<html>` khi app ở chế độ tối để
+ *   không phụ thuộc cơ chế prefers-color-scheme không ổn định của WebView.
  */
 @Composable
 fun FlowView(handle: Long) {
+    val darkTheme = isSystemInDarkTheme()
     var html by remember(handle) { mutableStateOf<String?>(null) }
     var failed by remember(handle) { mutableStateOf(false) }
 
@@ -54,30 +54,36 @@ fun FlowView(handle: Long) {
         }
     }
 
-    val darkTheme = isSystemInDarkTheme()
     val currentHtml = html
     when {
-        failed -> Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("Không tạo được nội dung hiển thị.")
-        }
-        currentHtml == null -> Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center,
-        ) {
-            CircularProgressIndicator()
-        }
-        else -> AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { ctx ->
-                val webView = WebView(ctx)
-                configureWebView(webView, handle, currentHtml, darkTheme)
-                webView
-            },
-            onRelease = { view -> runCatching { view.destroy() } },
+        failed -> InlineErrorView(
+            title = "Không tạo được nội dung hiển thị",
+            message = "Tài liệu này có thể bị lỗi cấu trúc hoặc chưa thể kết xuất văn bản.",
         )
+        currentHtml == null -> LoadingView(
+            title = "Đang kết xuất tài liệu…",
+            subtitle = "Đang chuẩn bị nội dung chỉ đọc",
+        )
+        else -> {
+            val themedHtml = remember(currentHtml, darkTheme) {
+                if (darkTheme) {
+                    currentHtml.replaceFirst("<html lang=\"vi\">", "<html lang=\"vi\" class=\"dark\">")
+                } else {
+                    currentHtml
+                }
+            }
+            key(handle, darkTheme) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        val webView = WebView(ctx)
+                        configureWebView(webView, handle, themedHtml, darkTheme)
+                        webView
+                    },
+                    onRelease = { view -> runCatching { view.destroy() } },
+                )
+            }
+        }
     }
 }
 

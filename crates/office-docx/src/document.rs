@@ -189,7 +189,7 @@ fn parse_paragraph(
         .unwrap_or(false);
 
     let mut items = Vec::new();
-    collect_para_items(node, p_style_id, None, ctx, &mut items)?;
+    collect_para_items(node, p_style_id, None, ctx, &mut items, 0)?;
 
     // Kiểm tra đoạn trống có đường kẻ dưới -> HorizontalRule.
     if items.is_empty() && has_bottom_border {
@@ -294,20 +294,31 @@ fn collect_para_items(
     href: Option<&str>,
     ctx: &mut ParseCtx<'_>,
     out: &mut Vec<ParaItem>,
+    depth: usize,
 ) -> Result<(), OfficeError> {
+    if depth > MAX_NESTING_DEPTH {
+        return Ok(());
+    }
     for node in parent.children().filter(|n| n.is_element()) {
         match node.tag_name().name() {
             "r" => parse_run(node, p_style_id, href, ctx, out)?,
             "hyperlink" => {
                 let link = attr(node, "id").and_then(|id| ctx.rels.hyperlink(id));
-                collect_para_items(node, p_style_id, link.as_deref().or(href), ctx, out)?;
+                collect_para_items(
+                    node,
+                    p_style_id,
+                    link.as_deref().or(href),
+                    ctx,
+                    out,
+                    depth + 1,
+                )?;
             }
             "ins" | "smartTag" => {
-                collect_para_items(node, p_style_id, href, ctx, out)?;
+                collect_para_items(node, p_style_id, href, ctx, out, depth + 1)?;
             }
             "sdt" => {
                 if let Some(content) = child(node, "sdtContent") {
-                    collect_para_items(content, p_style_id, href, ctx, out)?;
+                    collect_para_items(content, p_style_id, href, ctx, out, depth + 1)?;
                 }
             }
             // Bỏ qua nội dung đã xóa (<w:del>) trong chế độ xem.
