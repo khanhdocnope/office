@@ -166,7 +166,6 @@ impl FormatHandler for DocxHandler {
     }
 }
 
-
 /// Handler Word 97–2003 (`.doc` nhị phân OLE2/CFB).
 pub struct DocHandler;
 

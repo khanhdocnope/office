@@ -4,8 +4,8 @@ use office_common::{
     attr, child, open_zip, parse_xml, read_xml_entry, DocSource, OfficeError, OpenContext,
 };
 use office_ir::{
-    AssetStore, DocumentBody, DocumentIr, DocumentMeta, FlowBlock, FlowDoc, Inline,
-    ParagraphStyle, TableCell, TableRow, TextStyle, SCHEMA_VERSION,
+    AssetStore, DocumentBody, DocumentIr, DocumentMeta, FlowBlock, FlowDoc, Inline, ParagraphStyle,
+    TableCell, TableRow, TextStyle, SCHEMA_VERSION,
 };
 use roxmltree::Node;
 
@@ -15,15 +15,14 @@ pub(crate) fn open_odt(source: &DocSource, ctx: &OpenContext) -> Result<Document
     ctx.cancel.check()?;
     let mut archive = open_zip(source, &ctx.limits)?;
 
-    let content_xml =
-        match read_xml_entry(&mut archive, "content.xml", &ctx.limits, &ctx.cancel)? {
-            Some(xml) => xml,
-            None => {
-                return Err(OfficeError::Unsupported {
-                    hint: Some("gói nén không chứa content.xml của ODT".into()),
-                });
-            }
-        };
+    let content_xml = match read_xml_entry(&mut archive, "content.xml", &ctx.limits, &ctx.cancel)? {
+        Some(xml) => xml,
+        None => {
+            return Err(OfficeError::Unsupported {
+                hint: Some("gói nén không chứa content.xml của ODT".into()),
+            });
+        }
+    };
 
     let mut meta = DocumentMeta {
         source_format: "odt".to_string(),
@@ -55,7 +54,9 @@ pub(crate) fn open_odt(source: &DocSource, ctx: &OpenContext) -> Result<Document
     let root = doc.root_element();
     let text_node = child(root, "body")
         .and_then(|b| child(b, "text"))
-        .ok_or_else(|| OfficeError::corrupted("content.xml của ODT thiếu <office:body><office:text>"))?;
+        .ok_or_else(|| {
+            OfficeError::corrupted("content.xml của ODT thiếu <office:body><office:text>")
+        })?;
 
     let mut blocks = Vec::new();
     collect_blocks(text_node, &mut blocks, 0, ctx)?;
@@ -236,7 +237,9 @@ fn collect_inlines(node: Node<'_, '_>, out: &mut Vec<Inline>, depth: usize) {
                     });
                 }
                 "a" => {
-                    let href = attr(ch, "href").map(str::to_string).filter(|h| !h.is_empty());
+                    let href = attr(ch, "href")
+                        .map(str::to_string)
+                        .filter(|h| !h.is_empty());
                     let mut children = Vec::new();
                     collect_inlines(ch, &mut children, depth + 1);
                     if let Some(url) = href {

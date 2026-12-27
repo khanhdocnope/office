@@ -209,44 +209,7 @@ private fun SheetViewContent(handle: Long, sheets: List<SheetInfo>) {
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .horizontalScroll(rememberScrollState())
-                .padding(2.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            sheets.forEachIndexed { idx, info ->
-                val active = idx == sheetIndex
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(
-                            if (active) MaterialTheme.colorScheme.surface
-                            else MaterialTheme.colorScheme.surfaceVariant,
-                        )
-                        .clickable {
-                            if (idx != sheetIndex) {
-                                sheetIndex = idx
-                                colStart = 0
-                            }
-                        }
-                        .padding(horizontal = 16.dp, vertical = 7.dp),
-                ) {
-                    val suffix = if (info.hidden) " (ẩn)" else ""
-                    Text(
-                        text = info.name + suffix,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-            }
-        }
-        val sheetBg = if (mainVp != null) Color.White else MaterialTheme.colorScheme.background
+        val sheetBg = MaterialTheme.colorScheme.background
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -289,7 +252,7 @@ private fun SheetViewContent(handle: Long, sheets: List<SheetInfo>) {
                                 vp = vp,
                                 cells = cellsByPos,
                                 row = row,
-                                rowHeight = height.coerceIn(1f, 4096f).dp,
+                                rowHeight = (if (height.isFinite()) height else 20f).coerceIn(1f, 4096f).dp,
                                 hScroll = hScroll,
                                 selected = selected,
                                 onSelect = { r, c, text -> selected = SelectedCell(r, c, text) },
@@ -300,7 +263,7 @@ private fun SheetViewContent(handle: Long, sheets: List<SheetInfo>) {
                         Column(
                             modifier = Modifier
                                 .align(Alignment.TopStart)
-                                .background(Color.White),
+                                .background(MaterialTheme.colorScheme.background),
                         ) {
                             val count = min(frozen.frozenRows, totalRows)
                             for (row in 0 until count) {
@@ -314,7 +277,7 @@ private fun SheetViewContent(handle: Long, sheets: List<SheetInfo>) {
                                         vp = frozen,
                                         cells = frozenCells,
                                         row = row,
-                                        rowHeight = height.coerceIn(1f, 4096f).dp,
+                                        rowHeight = (if (height.isFinite()) height else 20f).coerceIn(1f, 4096f).dp,
                                         hScroll = hScroll,
                                         selected = selected,
                                         onSelect = { r, c, text ->
@@ -398,6 +361,43 @@ private fun SheetViewContent(handle: Long, sheets: List<SheetInfo>) {
                 }
             }
         }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .horizontalScroll(rememberScrollState())
+                .padding(2.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            sheets.forEachIndexed { idx, info ->
+                val active = idx == sheetIndex
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(
+                            if (active) MaterialTheme.colorScheme.surface
+                            else MaterialTheme.colorScheme.surfaceVariant,
+                        )
+                        .clickable {
+                            if (idx != sheetIndex) {
+                                sheetIndex = idx
+                                colStart = 0
+                            }
+                        }
+                        .padding(horizontal = 16.dp, vertical = 7.dp),
+                ) {
+                    val suffix = if (info.hidden) " (ẩn)" else ""
+                    Text(
+                        text = info.name + suffix,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -466,7 +466,7 @@ private fun SheetRow(
         modifier = Modifier
             .fillMaxWidth()
             .height(rowHeight)
-            .background(Color.White),
+            .background(MaterialTheme.colorScheme.background),
     ) {
         if (frozenCount > 0) {
             val leftPieces = remember(vp, cells, row, frozenCount) {
@@ -523,8 +523,17 @@ private fun SheetCellBox(
 ) {
     val cell = piece.cell
     val col = vp.c0 + piece.index
-    val bg = cell?.bg?.let { Color(0xFF000000L or it.toLong()) } ?: Color.White
-    val fg = cell?.color?.let { Color(0xFF000000L or it.toLong()) } ?: Color(0xFF1A1B1F)
+    val colors = MaterialTheme.colorScheme
+    val hasExplicitBg = cell?.bg != null
+    val bg = cell?.bg?.let { Color(0xFF000000L or it.toLong()) } ?: colors.background
+    val fg = if (hasExplicitBg) {
+        cell?.color?.let { Color(0xFF000000L or it.toLong()) } ?: Color(0xFF1A1B1F)
+    } else {
+        cell?.color?.let { Color(0xFF000000L or it.toLong()) } ?: colors.onBackground
+    }
+    val borderColor = colors.outline
+    val gridColor = colors.outlineVariant.copy(alpha = 0.7f)
+    val selectionColor = colors.primary
     val isSelected = selected != null && selected.r == row && selected.c == col
     val borderMask = cell?.border ?: 0
     Box(
@@ -533,10 +542,16 @@ private fun SheetCellBox(
             .height(rowHeight)
             .background(bg)
             .drawBehind {
-                if (borderMask != 0) drawCellBorders(borderMask)
+                // Luôn vẽ đường kẻ lưới mờ cho mọi ô (phải + dưới), rồi đè viền ô gốc nếu có.
+                if (cell == null || !cell.covered) {
+                    drawCellBorders(2 or 8, gridColor, strokeDp = 0.6f)
+                }
+                if (borderMask != 0) {
+                    drawCellBorders(borderMask, borderColor, strokeDp = 1f)
+                }
                 if (isSelected) {
                     drawRect(
-                        color = Color(0xFF007AFF),
+                        color = selectionColor,
                         style = Stroke(width = 2.dp.toPx()),
                     )
                 }
@@ -594,9 +609,8 @@ private fun alignmentFor(cell: SheetCell): Alignment {
     }
 }
 
-private fun DrawScope.drawCellBorders(mask: Int) {
-    val color = Color(0xFF9AA0A6)
-    val stroke = 1.dp.toPx()
+private fun DrawScope.drawCellBorders(mask: Int, color: Color, strokeDp: Float = 1f) {
+    val stroke = strokeDp.dp.toPx()
     val w = size.width
     val h = size.height
     if (mask and 1 != 0) drawLine(color, Offset(0f, 0f), Offset(0f, h), stroke)

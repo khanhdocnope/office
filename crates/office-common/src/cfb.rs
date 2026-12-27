@@ -81,7 +81,8 @@ impl<'a> Cfb<'a> {
         }
 
         // Xây dựng bảng FAT.
-        let mut fat: Vec<u32> = Vec::with_capacity(fat_sectors.len().saturating_mul(entries_per_sector));
+        let mut fat: Vec<u32> =
+            Vec::with_capacity(fat_sectors.len().saturating_mul(entries_per_sector));
         for &fs in &fat_sectors {
             if fat.len() > MAX_CHAIN_STEPS {
                 return Err(OfficeError::limit("bảng FAT CFB quá lớn"));
@@ -133,9 +134,15 @@ impl<'a> Cfb<'a> {
 
         // Đọc MiniFAT và MiniStream (nếu có).
         let mut mini_fat = Vec::new();
-        if num_mini_fat_sectors > 0 && first_mini_fat_sector != ENDOFCHAIN && first_mini_fat_sector != FREESECT {
-            let max_mf = num_mini_fat_sectors.saturating_mul(sector_size).min(4 * 1024 * 1024);
-            if let Ok(mf_bytes) = read_chain(data, &fat, first_mini_fat_sector, sector_size, max_mf) {
+        if num_mini_fat_sectors > 0
+            && first_mini_fat_sector != ENDOFCHAIN
+            && first_mini_fat_sector != FREESECT
+        {
+            let max_mf = num_mini_fat_sectors
+                .saturating_mul(sector_size)
+                .min(4 * 1024 * 1024);
+            if let Ok(mf_bytes) = read_chain(data, &fat, first_mini_fat_sector, sector_size, max_mf)
+            {
                 for chunk in mf_bytes.chunks_exact(4) {
                     mini_fat.push(u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]));
                 }
@@ -178,7 +185,11 @@ impl<'a> Cfb<'a> {
             .collect()
     }
 
-    pub fn read_stream(&self, name: &str, max_bytes: usize) -> Result<Option<Vec<u8>>, OfficeError> {
+    pub fn read_stream(
+        &self,
+        name: &str,
+        max_bytes: usize,
+    ) -> Result<Option<Vec<u8>>, OfficeError> {
         let Some(entry) = self
             .entries
             .iter()
@@ -190,7 +201,9 @@ impl<'a> Cfb<'a> {
             return Ok(Some(Vec::new()));
         }
         if entry.size > max_bytes as u64 {
-            return Err(OfficeError::limit(format!("luồng {name} vượt giới hạn đọc")));
+            return Err(OfficeError::limit(format!(
+                "luồng {name} vượt giới hạn đọc"
+            )));
         }
         let want = entry.size as usize;
         let mut out = if entry.size < self.mini_cutoff && !self.mini_stream.is_empty() {

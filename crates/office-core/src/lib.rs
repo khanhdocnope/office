@@ -321,11 +321,8 @@ impl Engine {
         } else {
             display_name
         });
-        let ctx = OpenContext::with_password(
-            self.limits.clone(),
-            CancellationToken::new(),
-            password,
-        );
+        let ctx =
+            OpenContext::with_password(self.limits.clone(), CancellationToken::new(), password);
         let opened = self.registry.open(&source, &hint, &ctx)?;
         let ir = opened.ir;
         let title = ir

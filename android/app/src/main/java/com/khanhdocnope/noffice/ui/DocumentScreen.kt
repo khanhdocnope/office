@@ -1,8 +1,6 @@
 package com.khanhdocnope.noffice.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,32 +10,23 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -110,9 +99,6 @@ fun DocumentScreen(state: AppState.Ready, onBack: () -> Unit) {
             }
         }
         HorizontalDivider(thickness = 0.5.dp, color = colors.outlineVariant)
-        if (state.info.warnings.isNotEmpty()) {
-            WarningBanner(state.info.warnings)
-        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -127,57 +113,6 @@ fun DocumentScreen(state: AppState.Ready, onBack: () -> Unit) {
             }
         }
     }
-}
-
-@Composable
-private fun WarningBanner(warnings: List<String>) {
-    var expanded by remember(warnings) { mutableStateOf(false) }
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        color = colors.tertiaryContainer,
-        contentColor = colors.onTertiaryContainer,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { expanded = !expanded },
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Đã đơn giản hóa hiển thị (${warnings.size})",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = if (expanded) "Thu gọn" else "Chi tiết",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.onTertiaryContainer.copy(alpha = 0.8f),
-                )
-            }
-            AnimatedVisibility(visible = expanded) {
-                Column(
-                    modifier = Modifier
-                        .padding(top = 6.dp)
-                        .heightIn(max = 120.dp)
-                        .verticalScroll(rememberScrollState()),
-                ) {
-                    for (w in warnings) {
-                        Text(
-                            text = "• $w",
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
-                    }
-                }
-            }
-        }
-    }
-    HorizontalDivider(thickness = 0.5.dp, color = colors.outlineVariant)
 }
 
 @Composable

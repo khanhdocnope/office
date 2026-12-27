@@ -289,7 +289,11 @@ impl OpenContext {
         }
     }
 
-    pub fn with_password(limits: Limits, cancel: CancellationToken, password: Option<String>) -> Self {
+    pub fn with_password(
+        limits: Limits,
+        cancel: CancellationToken,
+        password: Option<String>,
+    ) -> Self {
         Self {
             limits,
             cancel,

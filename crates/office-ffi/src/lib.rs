@@ -100,7 +100,6 @@ pub extern "system" fn Java_com_khanhdocnope_noffice_core_NativeBridge_nativeOpe
     to_jstring(&mut env, &json)
 }
 
-
 #[no_mangle]
 pub extern "system" fn Java_com_khanhdocnope_noffice_core_NativeBridge_nativeOpenWithPassword(
     mut env: JNIEnv,

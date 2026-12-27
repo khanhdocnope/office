@@ -197,7 +197,13 @@ impl FormatHandler for CsvHandler {
 
 /// Danh sách handler bảng tính theo thứ tự đăng ký (dùng cho test/registry).
 pub fn handlers() -> Vec<Arc<dyn FormatHandler>> {
-    vec![Arc::new(XlsxHandler), Arc::new(XlsHandler), Arc::new(XlsbHandler), Arc::new(OdsHandler), Arc::new(CsvHandler)]
+    vec![
+        Arc::new(XlsxHandler),
+        Arc::new(XlsHandler),
+        Arc::new(XlsbHandler),
+        Arc::new(OdsHandler),
+        Arc::new(CsvHandler),
+    ]
 }
 
 pub(crate) fn make_sheet_ir(
@@ -711,9 +717,7 @@ mod tests {
         assert!(matches!(err, OfficeError::Encrypted), "{err:?}");
 
         let xls = include_bytes!("../../../tests/fixtures/xlsx/encrypted.xls");
-        let err = open_bytes(&XlsHandler, "encrypted.xls", xls)
-            .err()
-            .unwrap();
+        let err = open_bytes(&XlsHandler, "encrypted.xls", xls).err().unwrap();
         assert!(matches!(err, OfficeError::Encrypted), "{err:?}");
     }
 

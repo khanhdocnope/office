@@ -2,8 +2,8 @@
 
 use office_common::{DocSource, OfficeError, OpenContext};
 use office_ir::{
-    AssetStore, DocumentBody, DocumentIr, DocumentMeta, FlowBlock, FlowDoc, Inline,
-    ParagraphStyle, TextStyle, SCHEMA_VERSION,
+    AssetStore, DocumentBody, DocumentIr, DocumentMeta, FlowBlock, FlowDoc, Inline, ParagraphStyle,
+    TextStyle, SCHEMA_VERSION,
 };
 
 const MAX_GROUP_DEPTH: usize = 64;
@@ -73,22 +73,20 @@ pub(crate) fn open_rtf(source: &DocSource, ctx: &OpenContext) -> Result<Document
         }
     };
 
-    let update_style = |st: &RtfState,
-                        text: &mut String,
-                        cur: &mut TextStyle,
-                        inlines: &mut Vec<Inline>| {
-        let changed = cur.bold != st.bold
-            || cur.italic != st.italic
-            || cur.underline != st.underline
-            || cur.strike != st.strike;
-        if changed {
-            flush_run(text, cur, inlines);
-            cur.bold = st.bold;
-            cur.italic = st.italic;
-            cur.underline = st.underline;
-            cur.strike = st.strike;
-        }
-    };
+    let update_style =
+        |st: &RtfState, text: &mut String, cur: &mut TextStyle, inlines: &mut Vec<Inline>| {
+            let changed = cur.bold != st.bold
+                || cur.italic != st.italic
+                || cur.underline != st.underline
+                || cur.strike != st.strike;
+            if changed {
+                flush_run(text, cur, inlines);
+                cur.bold = st.bold;
+                cur.italic = st.italic;
+                cur.underline = st.underline;
+                cur.strike = st.strike;
+            }
+        };
 
     while i < len {
         ctx.cancel.check()?;
@@ -105,7 +103,12 @@ pub(crate) fn open_rtf(source: &DocSource, ctx: &OpenContext) -> Result<Document
             b'}' => {
                 if let Some(prev) = stack.pop() {
                     state = prev;
-                    update_style(&state, &mut current_text, &mut current_style, &mut current_inlines);
+                    update_style(
+                        &state,
+                        &mut current_text,
+                        &mut current_style,
+                        &mut current_inlines,
+                    );
                 }
                 ignorable_next = false;
                 i += 1;
@@ -153,7 +156,12 @@ pub(crate) fn open_rtf(source: &DocSource, ctx: &OpenContext) -> Result<Document
                     i += 1;
                 } else if next == b'\n' || next == b'\r' {
                     if !state.skip_group {
-                        flush_para(&mut current_text, &current_style, &mut current_inlines, &mut blocks);
+                        flush_para(
+                            &mut current_text,
+                            &current_style,
+                            &mut current_inlines,
+                            &mut blocks,
+                        );
                     }
                     i += 1;
                 } else if next.is_ascii_alphabetic() {
@@ -226,7 +234,12 @@ pub(crate) fn open_rtf(source: &DocSource, ctx: &OpenContext) -> Result<Document
                         }
                         "par" | "pard" if word == "par" => {
                             if !state.skip_group {
-                                flush_para(&mut current_text, &current_style, &mut current_inlines, &mut blocks);
+                                flush_para(
+                                    &mut current_text,
+                                    &mut current_style,
+                                    &mut current_inlines,
+                                    &mut blocks,
+                                );
                             }
                         }
                         "line" => {
@@ -242,30 +255,60 @@ pub(crate) fn open_rtf(source: &DocSource, ctx: &OpenContext) -> Result<Document
                         }
                         "b" => {
                             state.bold = param != Some(0);
-                            update_style(&state, &mut current_text, &mut current_style, &mut current_inlines);
+                            update_style(
+                                &state,
+                                &mut current_text,
+                                &mut current_style,
+                                &mut current_inlines,
+                            );
                         }
                         "i" => {
                             state.italic = param != Some(0);
-                            update_style(&state, &mut current_text, &mut current_style, &mut current_inlines);
+                            update_style(
+                                &state,
+                                &mut current_text,
+                                &mut current_style,
+                                &mut current_inlines,
+                            );
                         }
                         "ul" => {
                             state.underline = param != Some(0);
-                            update_style(&state, &mut current_text, &mut current_style, &mut current_inlines);
+                            update_style(
+                                &state,
+                                &mut current_text,
+                                &mut current_style,
+                                &mut current_inlines,
+                            );
                         }
                         "ulnone" => {
                             state.underline = false;
-                            update_style(&state, &mut current_text, &mut current_style, &mut current_inlines);
+                            update_style(
+                                &state,
+                                &mut current_text,
+                                &mut current_style,
+                                &mut current_inlines,
+                            );
                         }
                         "strike" => {
                             state.strike = param != Some(0);
-                            update_style(&state, &mut current_text, &mut current_style, &mut current_inlines);
+                            update_style(
+                                &state,
+                                &mut current_text,
+                                &mut current_style,
+                                &mut current_inlines,
+                            );
                         }
                         "plain" => {
                             state.bold = false;
                             state.italic = false;
                             state.underline = false;
                             state.strike = false;
-                            update_style(&state, &mut current_text, &mut current_style, &mut current_inlines);
+                            update_style(
+                                &state,
+                                &mut current_text,
+                                &mut current_style,
+                                &mut current_inlines,
+                            );
                         }
                         _ => {}
                     }
@@ -290,7 +333,12 @@ pub(crate) fn open_rtf(source: &DocSource, ctx: &OpenContext) -> Result<Document
         }
     }
 
-    flush_para(&mut current_text, &current_style, &mut current_inlines, &mut blocks);
+    flush_para(
+        &mut current_text,
+        &current_style,
+        &mut current_inlines,
+        &mut blocks,
+    );
 
     Ok(DocumentIr {
         schema_version: SCHEMA_VERSION,

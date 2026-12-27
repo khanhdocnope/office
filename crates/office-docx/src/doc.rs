@@ -7,8 +7,8 @@
 use office_common::cfb::Cfb;
 use office_common::{DocSource, OfficeError, OpenContext};
 use office_ir::{
-    AssetStore, DocumentBody, DocumentIr, DocumentMeta, FlowBlock, FlowDoc, Inline,
-    ParagraphStyle, TextStyle, Warning, SCHEMA_VERSION,
+    AssetStore, DocumentBody, DocumentIr, DocumentMeta, FlowBlock, FlowDoc, Inline, ParagraphStyle,
+    TextStyle, Warning, SCHEMA_VERSION,
 };
 
 const MAX_DOC_STREAM_BYTES: usize = 64 * 1024 * 1024;
@@ -38,7 +38,9 @@ pub(crate) fn open_doc(source: &DocSource, ctx: &OpenContext) -> Result<Document
 
     let w_ident = read_u16(&word_doc, 0x0000)?;
     if w_ident != WORD_DOC_IDENT {
-        return Err(OfficeError::corrupted("chữ ký FIB của tệp .doc không hợp lệ"));
+        return Err(OfficeError::corrupted(
+            "chữ ký FIB của tệp .doc không hợp lệ",
+        ));
     }
 
     let flags = read_u16(&word_doc, 0x000A)?;
@@ -59,7 +61,11 @@ pub(crate) fn open_doc(source: &DocSource, ctx: &OpenContext) -> Result<Document
     let fc_clx = read_u32(&word_doc, 0x01A2)? as usize;
     let lcb_clx = read_u32(&word_doc, 0x01A6)? as usize;
 
-    let raw_text = if lcb_clx > 0 && fc_clx.checked_add(lcb_clx).is_some_and(|e| e <= table_stream.len()) {
+    let raw_text = if lcb_clx > 0
+        && fc_clx
+            .checked_add(lcb_clx)
+            .is_some_and(|e| e <= table_stream.len())
+    {
         extract_from_clx(
             &word_doc,
             &table_stream[fc_clx..fc_clx + lcb_clx],
@@ -117,7 +123,9 @@ fn extract_from_clx(
             let lcb = read_u32(clx, pos)? as usize;
             pos += 4;
             if pos.checked_add(lcb).is_none_or(|e| e > clx.len()) || lcb < 12 {
-                return Err(OfficeError::corrupted("bảng piece (PlcPcd) của .doc không hợp lệ"));
+                return Err(OfficeError::corrupted(
+                    "bảng piece (PlcPcd) của .doc không hợp lệ",
+                ));
             }
             let plc = &clx[pos..pos + lcb];
             // PlcPcd gồm (n+1) CP (4 byte) + n PCD (8 byte): lcb = 4*(n+1) + 8*n = 12*n + 4.
@@ -146,7 +154,9 @@ fn extract_from_clx(
                         for &b in &word_doc[start..end] {
                             out.push(cp1252_to_char(b));
                             if out.len() > max_text_bytes {
-                                return Err(OfficeError::limit("nội dung .doc vượt giới hạn văn bản"));
+                                return Err(OfficeError::limit(
+                                    "nội dung .doc vượt giới hạn văn bản",
+                                ));
                             }
                         }
                     }
