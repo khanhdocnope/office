@@ -1,0 +1,33 @@
+{
+  "cli": "office-cli render",
+  "note": "Ảnh golden sinh trên CI bằng office-cli; cập nhật có chủ đích khi đổi renderer.",
+  "cases": [
+    { "name": "minimal-p1", "fixture": "minimal.pdf", "page": 0, "width": 400, "height": 0 },
+    { "name": "multipage-p1", "fixture": "multipage.pdf", "page": 0, "width": 320, "height": 0 },
+    { "name": "multipage-p2", "fixture": "multipage.pdf", "page": 1, "width": 320, "height": 0 },
+    { "name": "multipage-p3", "fixture": "multipage.pdf", "page": 2, "width": 320, "height": 0 },
+    { "name": "many-pages-p1", "fixture": "many_pages.pdf", "page": 0, "width": 300, "height": 0 },
+    { "name": "many-pages-p12", "fixture": "many_pages.pdf", "page": 11, "width": 300, "height": 0 },
+    { "name": "large-page", "fixture": "large_page.pdf", "page": 0, "width": 400, "height": 0 },
+    { "name": "table", "fixture": "table.pdf", "page": 0, "width": 500, "height": 0 },
+    { "name": "table-colors", "fixture": "table_colors.pdf", "page": 0, "width": 500, "height": 0 },
+    { "name": "image", "fixture": "image.pdf", "page": 0, "width": 500, "height": 0 },
+    { "name": "rotated", "fixture": "rotated.pdf", "page": 0, "width": 400, "height": 0 },
+    { "name": "shapes", "fixture": "shapes.pdf", "page": 0, "width": 500, "height": 0 },
+    { "name": "transparency", "fixture": "transparency.pdf", "page": 0, "width": 500, "height": 0 },
+    { "name": "fonts-sizes", "fixture": "fonts_sizes.pdf", "page": 0, "width": 500, "height": 0 },
+    { "name": "colors", "fixture": "colors.pdf", "page": 0, "width": 400, "height": 0 },
+    { "name": "long-text", "fixture": "long_text.pdf", "page": 0, "width": 500, "height": 0 },
+    { "name": "vn-winansi", "fixture": "vn_winansi.pdf", "page": 0, "width": 500, "height": 0 },
+    { "name": "bullet-list", "fixture": "bullet_list.pdf", "page": 0, "width": 400, "height": 0 },
+    { "name": "landscape", "fixture": "landscape.pdf", "page": 0, "width": 500, "height": 0 },
+    { "name": "tiny-page", "fixture": "tiny_page.pdf", "page": 0, "width": 200, "height": 0 },
+    { "name": "blank-page", "fixture": "blank_page.pdf", "page": 0, "width": 200, "height": 0 },
+    { "name": "clip-path", "fixture": "clip_path.pdf", "page": 0, "width": 500, "height": 0 },
+    { "name": "curves", "fixture": "curves.pdf", "page": 0, "width": 500, "height": 0 },
+    { "name": "poster", "fixture": "poster.pdf", "page": 0, "width": 300, "height": 0 },
+    { "name": "two-columns", "fixture": "two_columns.pdf", "page": 0, "width": 500, "height": 0 },
+    { "name": "numbers", "fixture": "numbers.pdf", "page": 0, "width": 400, "height": 0 },
+    { "name": "colored-background", "fixture": "colored_background.pdf", "page": 0, "width": 500, "height": 0 }
+  ]
+}

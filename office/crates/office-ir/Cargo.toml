@@ -1,0 +1,9 @@
+[package]
+name = "office-ir"
+description = "Mô hình tài liệu trung lập (Document IR) của Noffice"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]

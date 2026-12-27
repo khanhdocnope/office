@@ -1,0 +1,185 @@
+name: CI
+
+# Noffice — mọi build/test chạy trên GitHub Actions, không bao giờ trên điện thoại.
+# Job `docs` luôn chạy; job `rust` tự bật khi có Cargo.toml; job `android` tự bật khi
+# có android/settings.gradle.kts (không cần Gradle wrapper jar trong repo — Gradle
+# được cài trên CI bằng gradle/actions/setup-gradle). Xem AGENTS.md mục 4 và doc/06.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Phiên bản công cụ Android cố định cho cả repo (xem doc/05, doc/06).
+  ANDROID_COMPILE_SDK: "35"
+  ANDROID_BUILD_TOOLS: "35.0.0"
+  ANDROID_NDK_VERSION: "27.2.12479018"
+  GRADLE_VERSION: "8.10.2"
+
+jobs:
+  docs:
+    name: Tài liệu (liên kết, file bắt buộc)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Kiểm tra tài liệu
+        run: python3 .github/scripts/check_docs.py
+
+  rust:
+    name: Rust (fmt, clippy, test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dò mã nguồn Rust
+        id: detect
+        run: |
+          if [ -f Cargo.toml ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Chưa có Cargo.toml — bỏ qua job Rust."
+          fi
+      - name: Cài Rust toolchain
+        if: steps.detect.outputs.enabled == 'true'
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Cache Cargo
+        if: steps.detect.outputs.enabled == 'true'
+        uses: Swatinem/rust-cache@v2
+      - name: Định dạng, clippy, test
+        if: steps.detect.outputs.enabled == 'true'
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --workspace --all-targets -- -D warnings
+          cargo test --workspace
+
+  golden:
+    name: Golden PDF và bảng tính
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cài Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+      - name: Build office-cli
+        run: cargo build -p office-cli
+      - name: So sánh ảnh golden PDF
+        run: |
+          python3 tests/golden/check_golden.py \
+            --cli target/debug/office-cli \
+            --fixtures tests/fixtures/pdf \
+            --golden tests/golden/pdf \
+            --actual tests/golden/actual
+      - name: So sánh viewport golden bảng tính
+        run: python3 tests/golden/check_sheet_golden.py
+      - name: Upload ảnh render thực tế khi lệch/thiếu golden
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pdf-golden-actual
+          path: tests/golden/actual
+          if-no-files-found: ignore
+          retention-days: 14
+
+  android:
+    name: Android APK debug
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dò mã nguồn Android + Rust
+        id: detect
+        run: |
+          rust=false; android=false
+          [ -f Cargo.toml ] && rust=true
+          [ -f android/settings.gradle.kts ] && android=true
+          echo "rust=$rust" >> "$GITHUB_OUTPUT"
+          echo "android=$android" >> "$GITHUB_OUTPUT"
+          echo "rust=$rust android=$android"
+      - name: Cài JDK 17
+        if: steps.detect.outputs.android == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Cài Android SDK
+        if: steps.detect.outputs.android == 'true'
+        uses: android-actions/setup-android@v4
+        with:
+          # Chỉ cài platform-tools (gói `tools` cũ đã bị Google gỡ bỏ).
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - name: Cài Gradle
+        if: steps.detect.outputs.android == 'true'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+      - name: Cài SDK packages + NDK
+        if: steps.detect.outputs.android == 'true'
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platforms;android-${ANDROID_COMPILE_SDK}" \
+            "build-tools;${ANDROID_BUILD_TOOLS}" \
+            "platform-tools" \
+            "ndk;${ANDROID_NDK_VERSION}"
+          NDK_DIR="$ANDROID_HOME/ndk/${ANDROID_NDK_VERSION}"
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+      - name: Cài Rust toolchain + target Android
+        if: steps.detect.outputs.rust == 'true' && steps.detect.outputs.android == 'true'
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+      - name: Cache Cargo
+        if: steps.detect.outputs.rust == 'true' && steps.detect.outputs.android == 'true'
+        uses: Swatinem/rust-cache@v2
+      - name: Cài cargo-ndk
+        if: steps.detect.outputs.rust == 'true' && steps.detect.outputs.android == 'true'
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
+      - name: Build Rust cho Android (arm64-v8a, x86_64)
+        if: steps.detect.outputs.rust == 'true' && steps.detect.outputs.android == 'true'
+        env:
+          # Căn trang 16 KB cho Android 15+ (yêu cầu của Google Play từ 11/2025).
+          RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
+        run: |
+          cargo ndk -t arm64-v8a -t x86_64 \
+            -o android/app/src/main/jniLibs \
+            build --release -p office-ffi
+      - name: Build APK debug
+        if: steps.detect.outputs.android == 'true'
+        working-directory: android
+        run: gradle assembleDebug --no-daemon --stacktrace
+      - name: Kiểm tra APK không xin quyền INTERNET
+        if: steps.detect.outputs.android == 'true'
+        run: |
+          APK=$(ls android/app/build/outputs/apk/debug/*.apk | head -n 1)
+          echo "APK: $APK"
+          "$ANDROID_HOME/build-tools/${ANDROID_BUILD_TOOLS}/aapt2" dump permissions "$APK" > /tmp/noffice-permissions.txt
+          cat /tmp/noffice-permissions.txt
+          if grep -q "android.permission.INTERNET" /tmp/noffice-permissions.txt; then
+            echo "LỖI: APK xin quyền INTERNET — trái quy tắc ngoại tuyến của Noffice." >&2
+            exit 1
+          fi
+      - name: Upload APK debug
+        if: steps.detect.outputs.android == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: noffice-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
