@@ -7,9 +7,10 @@ use std::io::BufReader;
 
 use calamine::{Data, Ods, Reader, SheetVisible, Xls, Xlsb};
 use office_common::{DocSource, OfficeError, OpenContext};
-use office_ir::{Cell, CellStyle, CellValue, DocumentIr, Sheet, SheetDoc, Warning};
+use office_ir::{Cell, CellStyle, DocumentIr, Sheet, SheetDoc, Warning};
 
 use crate::make_sheet_ir;
+use crate::styles::{format_cell, ResolvedStyle};
 
 const MAX_ROWS: u32 = 1_048_576;
 const MAX_COLS: u32 = 16_384;
@@ -119,7 +120,7 @@ where
             saw_cell = true;
             max_r = max_r.max(r);
             max_c = max_c.max(c);
-            let (value, display) = convert_data(data);
+            let (value, display) = format_cell(data, &ResolvedStyle::default(), false);
             cells.insert(
                 (r, c),
                 Cell {
@@ -176,45 +177,3 @@ where
     ))
 }
 
-fn convert_data(data: &Data) -> (CellValue, String) {
-    match data {
-        Data::Empty => (CellValue::Empty, String::new()),
-        Data::String(s) => (CellValue::Text(s.clone()), s.clone()),
-        Data::Int(i) => (CellValue::Number(*i as f64), i.to_string()),
-        Data::Float(f) => {
-            let text = if f.is_finite() && f.fract() == 0.0 && f.abs() < 1e15 {
-                format!("{:.0}", f)
-            } else {
-                f.to_string()
-            };
-            (CellValue::Number(*f), text)
-        }
-        Data::Bool(b) => (
-            CellValue::Bool(*b),
-            if *b {
-                "TRUE".to_string()
-            } else {
-                "FALSE".to_string()
-            },
-        ),
-        Data::DateTime(dt) => {
-            let serial = dt.as_f64();
-            let text = dt
-                .as_datetime()
-                .map(|d| {
-                    if dt.as_f64().fract() == 0.0 {
-                        d.format("%d/%m/%Y").to_string()
-                    } else {
-                        d.format("%d/%m/%Y %H:%M").to_string()
-                    }
-                })
-                .unwrap_or_else(|| serial.to_string());
-            (CellValue::DateTime(serial), text)
-        }
-        Data::DateTimeIso(s) | Data::DurationIso(s) => (CellValue::Text(s.clone()), s.clone()),
-        Data::Error(e) => {
-            let text = format!("{e:?}");
-            (CellValue::Error(text.clone()), text)
-        }
-    }
-}
