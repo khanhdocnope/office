@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -32,6 +30,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,7 +58,6 @@ import com.khanhdocnope.noffice.core.RecentStore
 import com.khanhdocnope.noffice.core.formatFileSize
 import com.khanhdocnope.noffice.core.formatRelativeTime
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
     recentFiles: List<RecentFile>,
@@ -72,6 +70,12 @@ fun HomeScreen(
 ) {
     val colors = MaterialTheme.colorScheme
     var showClearDialog by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val filteredRecents = if (query.isBlank()) {
+        recentFiles
+    } else {
+        recentFiles.filter { it.displayName.contains(query.trim(), ignoreCase = true) }
+    }
 
     if (showClearDialog) {
         AlertDialog(
@@ -162,19 +166,18 @@ fun HomeScreen(
                     }
                 }
 
-                Spacer(Modifier.height(18.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    InfoPill("Chỉ đọc")
-                    InfoPill("Lưu bản sao nội bộ")
-                    InfoPill("Không cần mạng")
-                }
-
                 if (recentFiles.isNotEmpty()) {
                     Spacer(Modifier.height(26.dp))
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("Tìm trong đã mở gần đây…") },
+                        leadingIcon = { SearchIcon(colors.onSurfaceVariant) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                    )
+                    Spacer(Modifier.height(14.dp))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -210,21 +213,30 @@ fun HomeScreen(
                         }
                     }
 
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = colors.surface,
-                        border = BorderStroke(0.5.dp, colors.outlineVariant),
-                        tonalElevation = 1.dp,
-                    ) {
-                        Column {
-                            recentFiles.forEachIndexed { idx, item ->
-                                RecentFileRow(
-                                    item = item,
-                                    onClick = { onOpenRecent(item) },
-                                    onRemove = { onRemoveRecent(item) },
-                                )
-                                if (idx < recentFiles.lastIndex) {
-                                    RowDivider()
+                    if (filteredRecents.isEmpty()) {
+                        Text(
+                            text = "Không tìm thấy tệp nào khớp.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                        )
+                    } else {
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = colors.surface,
+                            border = BorderStroke(0.5.dp, colors.outlineVariant),
+                            tonalElevation = 1.dp,
+                        ) {
+                            Column {
+                                filteredRecents.forEachIndexed { idx, item ->
+                                    RecentFileRow(
+                                        item = item,
+                                        onClick = { onOpenRecent(item) },
+                                        onRemove = { onRemoveRecent(item) },
+                                    )
+                                    if (idx < filteredRecents.lastIndex) {
+                                        RowDivider()
+                                    }
                                 }
                             }
                         }
@@ -238,47 +250,45 @@ fun HomeScreen(
                     color = colors.onSurfaceVariant,
                     modifier = Modifier.padding(start = 4.dp, bottom = 10.dp),
                 )
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = colors.surface,
-                    border = BorderStroke(0.5.dp, colors.outlineVariant),
-                    tonalElevation = 1.dp,
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Column {
-                        FormatRow(
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        FormatCard(
                             name = "Word",
-                            description = "Tài liệu định dạng dòng chảy, bảng và ảnh",
-                            badge = "W",
                             extensions = "DOCX · DOC · RTF · ODT",
+                            badge = "W",
                             formatKey = "docx",
-                            compact = isCompact,
+                            modifier = Modifier.weight(1f),
                         )
-                        RowDivider()
-                        FormatRow(
+                        FormatCard(
                             name = "PDF",
-                            description = "Xem trang sắc nét, cuộn và phóng to",
-                            badge = "PDF",
                             extensions = "PDF",
+                            badge = "PDF",
                             formatKey = "pdf",
-                            compact = isCompact,
+                            modifier = Modifier.weight(1f),
                         )
-                        RowDivider()
-                        FormatRow(
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        FormatCard(
                             name = "Bảng tính",
-                            description = "Nhiều trang tính, ô gộp và định dạng",
-                            badge = "X",
                             extensions = "XLSX · XLS · XLSB · ODS · CSV",
+                            badge = "X",
                             formatKey = "xlsx",
-                            compact = isCompact,
+                            modifier = Modifier.weight(1f),
                         )
-                        RowDivider()
-                        FormatRow(
+                        FormatCard(
                             name = "Văn bản",
-                            description = "Văn bản thuần và Markdown",
-                            badge = "T",
                             extensions = "TXT · MD",
+                            badge = "T",
                             formatKey = "txt",
-                            compact = isCompact,
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }
@@ -468,94 +478,72 @@ private fun NofficeLogoBadge() {
 }
 
 @Composable
-private fun InfoPill(label: String) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        shape = RoundedCornerShape(999.dp),
-        color = colors.surfaceVariant,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = colors.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+private fun SearchIcon(tint: Color) {
+    Canvas(Modifier.size(20.dp)) {
+        val w = size.width
+        val h = size.height
+        val stroke = 2.dp.toPx()
+        drawCircle(
+            color = tint,
+            radius = w * 0.34f,
+            center = Offset(w * 0.42f, h * 0.42f),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke),
+        )
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.66f, h * 0.66f),
+            end = Offset(w * 0.88f, h * 0.88f),
+            strokeWidth = stroke,
+            strokeCap = StrokeCap.Round,
         )
     }
 }
 
 @Composable
-private fun FormatRow(
+private fun FormatCard(
     name: String,
-    description: String,
-    badge: String,
     extensions: String,
+    badge: String,
     formatKey: String,
-    compact: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     val palette = formatPalette(formatKey)
     val colors = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 68.dp)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = colors.surface,
+        border = BorderStroke(0.5.dp, colors.outlineVariant),
+        tonalElevation = 1.dp,
+        modifier = modifier,
     ) {
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(palette.softBg),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = badge,
-                color = palette.accent,
-                fontWeight = FontWeight.Bold,
-                fontSize = if (badge.length > 1) 11.sp else 17.sp,
-                letterSpacing = if (badge.length > 1) 0.2.sp else 0.sp,
-            )
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(palette.softBg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = badge,
+                    color = palette.accent,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = if (badge.length > 1) 11.sp else 16.sp,
+                    letterSpacing = if (badge.length > 1) 0.2.sp else 0.sp,
+                )
+            }
+            Spacer(Modifier.height(9.dp))
             Text(
                 text = name,
                 style = MaterialTheme.typography.titleMedium,
                 color = colors.onSurface,
             )
+            Spacer(Modifier.height(3.dp))
             Text(
-                text = description,
+                text = extensions,
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
             )
-            if (compact) {
-                Spacer(Modifier.height(6.dp))
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = palette.softBg,
-                ) {
-                    Text(
-                        text = extensions,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = palette.accent,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
-                }
-            }
-        }
-        if (!compact) {
-            Spacer(Modifier.width(10.dp))
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = palette.softBg,
-            ) {
-                Text(
-                    text = extensions,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = palette.accent,
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                )
-            }
         }
     }
 }

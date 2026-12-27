@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
@@ -135,7 +136,7 @@ private fun PdfViewContent(handle: Long, pages: List<PageInfo>) {
                     modifier = Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(vertical = 8.dp),
+                    contentPadding = PaddingValues(top = 8.dp, bottom = 76.dp),
                 ) {
                     items(pages.size, key = { it }) { index ->
                         PdfPageItem(
@@ -149,43 +150,58 @@ private fun PdfViewContent(handle: Long, pages: List<PageInfo>) {
                     }
                 }
             }
-        }
-        Surface(tonalElevation = 3.dp) {
-            Row(
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                tonalElevation = 6.dp,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 14.dp),
             ) {
-                TextButton(
-                    onClick = {
-                        val target = (currentPage - 1).coerceAtLeast(0)
-                        scope.launch { listState.animateScrollToItem(target) }
-                    },
-                    enabled = currentPage > 0,
+                Row(
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("‹ Trước", fontSize = 13.sp)
-                }
-                Text(
-                    text = "Trang ${currentPage + 1}/${pages.size}  •  ${(zoom * 100).roundToInt()}%",
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable {
-                            jumpInput = (currentPage + 1).toString()
-                            showJump = true
+                    TextButton(
+                        onClick = {
+                            val target = (currentPage - 1).coerceAtLeast(0)
+                            scope.launch { listState.animateScrollToItem(target) }
                         },
-                    textAlign = TextAlign.Center,
-                    style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-                )
-                TextButton(
-                    onClick = {
-                        val target = (currentPage + 1).coerceAtMost(pages.size - 1)
-                        scope.launch { listState.animateScrollToItem(target) }
-                    },
-                    enabled = currentPage < pages.size - 1,
-                ) {
-                    Text("Sau ›", fontSize = 13.sp)
+                        enabled = currentPage > 0,
+                    ) {
+                        Text("‹", fontSize = 18.sp)
+                    }
+                    Text(
+                        text = "Trang ${currentPage + 1}/${pages.size}  •  ${(zoom * 100).roundToInt()}%",
+                        modifier = Modifier
+                            .clickable {
+                                jumpInput = (currentPage + 1).toString()
+                                showJump = true
+                            }
+                            .padding(horizontal = 6.dp, vertical = 10.dp),
+                        textAlign = TextAlign.Center,
+                        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                    )
+                    TextButton(
+                        onClick = {
+                            val target = (currentPage + 1).coerceAtMost(pages.size - 1)
+                            scope.launch { listState.animateScrollToItem(target) }
+                        },
+                        enabled = currentPage < pages.size - 1,
+                    ) {
+                        Text("›", fontSize = 18.sp)
+                    }
+                    TextButton(
+                        onClick = { zoom = (zoom / 1.25f).coerceIn(0.5f, 4f) },
+                        enabled = zoom > 0.5f,
+                    ) {
+                        Text("−", fontSize = 18.sp)
+                    }
+                    TextButton(
+                        onClick = { zoom = (zoom * 1.25f).coerceIn(0.5f, 4f) },
+                        enabled = zoom < 4f,
+                    ) {
+                        Text("+", fontSize = 18.sp)
+                    }
                 }
             }
         }

@@ -59,10 +59,7 @@ fun DocumentScreen(state: AppState.Ready, onBack: () -> Unit) {
             ) {
                 BackButton(onBack)
                 Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 48.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.weight(1f),
                 ) {
                     Text(
                         text = state.info.title.ifBlank { state.displayName },
