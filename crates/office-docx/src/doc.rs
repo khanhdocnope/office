@@ -165,7 +165,9 @@ fn extract_from_clx(
                     let end = fc.saturating_add(byte_len).min(word_doc.len());
                     if fc < end {
                         let units: Vec<u16> = word_doc[fc..end]
-                            .chunks_exact(2)
+                            .as_chunks::<2>()
+                            .0
+                            .iter()
                             .map(|c| u16::from_le_bytes([c[0], c[1]]))
                             .collect();
                         out.push_str(&String::from_utf16_lossy(&units));
