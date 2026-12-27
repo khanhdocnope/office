@@ -111,7 +111,7 @@ impl<'a> Cfb<'a> {
             let rec = &dir_bytes[off..off + 128];
             let name_len = read_u16(rec, 0x40)? as usize;
             let obj_type = rec[0x42];
-            if obj_type == 0 || name_len < 2 || name_len > 64 {
+            if obj_type == 0 || !(2..=64).contains(&name_len) {
                 continue;
             }
             let name_bytes = &rec[..name_len.saturating_sub(2)];
@@ -143,7 +143,7 @@ impl<'a> Cfb<'a> {
                 .min(4 * 1024 * 1024);
             if let Ok(mf_bytes) = read_chain(data, &fat, first_mini_fat_sector, sector_size, max_mf)
             {
-                for chunk in mf_bytes.chunks_exact(4) {
+                for chunk in mf_bytes.as_chunks::<4>().0 {
                     mini_fat.push(u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]));
                 }
             }
@@ -316,7 +316,9 @@ fn read_u32(data: &[u8], off: usize) -> Result<u32, OfficeError> {
 
 fn decode_utf16le(bytes: &[u8]) -> String {
     let units: Vec<u16> = bytes
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|c| u16::from_le_bytes([c[0], c[1]]))
         .collect();
     String::from_utf16_lossy(&units)
