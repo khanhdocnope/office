@@ -531,8 +531,9 @@ private fun SheetCellBox(
     } else {
         cell?.color?.let { Color(0xFF000000L or it.toLong()) } ?: colors.onBackground
     }
-    val borderColor = colors.outline
-    val gridColor = colors.outlineVariant.copy(alpha = 0.7f)
+    val isDark = LocalIsDarkTheme.current
+    val borderColor = if (isDark) Color(0xFF94A3B8) else Color(0xFF7A6A53)
+    val gridColor = if (isDark) Color(0xFF4B5563) else Color(0xFFCBBBA2)
     val selectionColor = colors.primary
     val isSelected = selected != null && selected.r == row && selected.c == col
     val borderMask = cell?.border ?: 0
@@ -542,12 +543,12 @@ private fun SheetCellBox(
             .height(rowHeight)
             .background(bg)
             .drawBehind {
-                // Luôn vẽ đường kẻ lưới mờ cho mọi ô (phải + dưới), rồi đè viền ô gốc nếu có.
+                // Luôn vẽ đường kẻ lưới rõ nét cho mọi ô (phải + dưới), rồi đè viền ô gốc nếu có.
                 if (cell == null || !cell.covered) {
-                    drawCellBorders(2 or 8, gridColor, strokeDp = 0.6f)
+                    drawCellBorders(2 or 8, gridColor, strokeDp = 0.8f)
                 }
                 if (borderMask != 0) {
-                    drawCellBorders(borderMask, borderColor, strokeDp = 1f)
+                    drawCellBorders(borderMask, borderColor, strokeDp = 1.2f)
                 }
                 if (isSelected) {
                     drawRect(

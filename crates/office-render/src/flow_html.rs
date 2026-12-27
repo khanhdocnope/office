@@ -8,8 +8,8 @@ const CSS: &str = r#"
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {
-  background: #f1f4f8;
-  color: #111827;
+  background: #f4ede0;
+  color: #2b241c;
   font-family: "Roboto", "Noto Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
   font-size: 16px;
   line-height: 1.62;
@@ -20,7 +20,7 @@ body {
   max-width: 820px;
   margin: 0 auto;
   padding: 28px 20px 64px;
-  background: #ffffff;
+  background: #fbf6ec;
   min-height: 100vh;
 }
 @media (min-width: 860px) {
@@ -36,10 +36,10 @@ h1, h2, h3, h4, h5, h6 {
   line-height: 1.28;
   margin: 1.25em 0 0.45em;
   font-weight: 700;
-  color: #0f172a;
+  color: #231d16;
   letter-spacing: -0.015em;
 }
-h1 { font-size: 1.72em; padding-bottom: 0.25em; border-bottom: 1px solid #e5e7eb; margin-top: 0.4em; }
+h1 { font-size: 1.72em; padding-bottom: 0.25em; border-bottom: 1px solid #d5c8b3; margin-top: 0.4em; }
 h2 { font-size: 1.4em; }
 h3 { font-size: 1.2em; }
 h4 { font-size: 1.06em; }
@@ -55,16 +55,16 @@ table {
   font-size: 0.92em;
   border-radius: 8px;
   overflow: hidden;
-  border: 1px solid #d8dee6;
+  border: 1px solid #c9bba4;
 }
 th {
-  background: #f1f5f9;
-  color: #0f172a;
+  background: #ebe2d1;
+  color: #231d16;
   font-weight: 600;
 }
-tr:nth-child(even) td { background: #fafbfd; }
+tr:nth-child(even) td { background: #f5eee0; }
 td, th {
-  border: 1px solid #dde3eb;
+  border: 1px solid #d5c8b3;
   padding: 7px 10px;
   vertical-align: top;
   text-align: left;
@@ -80,17 +80,17 @@ img.img {
 }
 figure { margin: 0.9em 0; }
 .fallback {
-  border: 1px dashed #cbd5e1;
+  border: 1px dashed #bcae98;
   border-radius: 8px;
   padding: 10px 12px;
   margin: 0.7em 0;
   color: #475569;
-  background: #f8fafc;
+  background: #f2eadf;
   font-size: 0.9em;
 }
 pre {
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
+  background: #ebe2d1;
+  border: 1px solid #d5c8b3;
   border-radius: 10px;
   padding: 12px 14px;
   overflow-x: auto;
@@ -99,7 +99,7 @@ pre {
 }
 code {
   font-family: ui-monospace, "Roboto Mono", monospace;
-  background: #eff2f6;
+  background: #ebe2d1;
   padding: 1px 5px;
   border-radius: 4px;
   font-size: 0.89em;
@@ -110,7 +110,7 @@ blockquote {
   margin: 0.85em 0;
   padding: 8px 14px;
   border-left: 3.5px solid #2563eb;
-  background: #f8fafc;
+  background: #f2eadf;
   border-radius: 0 8px 8px 0;
   color: #334155;
 }
@@ -177,6 +177,14 @@ html.dark .warn { background: #2b2110; border-color: #854d0e; color: #fde68a; }
   .link { color: #60a5fa; }
   .warn { background: #2b2110; border-color: #854d0e; color: #fde68a; }
 }
+
+html.light body { background: #f4ede0 !important; color: #2b241c !important; }
+html.light .doc { background: #fbf6ec !important; }
+html.light h1, html.light h2, html.light h3, html.light h4, html.light h5, html.light h6 { color: #231d16 !important; border-color: #d5c8b3 !important; }
+html.light table, html.light td, html.light th { border-color: #d5c8b3 !important; }
+html.light th { background: #ebe2d1 !important; color: #231d16 !important; }
+html.light tr:nth-child(even) td { background: #f5eee0 !important; }
+html.light pre, html.light code { background: #ebe2d1 !important; color: #231d16 !important; border-color: #d5c8b3 !important; }
 "#;
 
 /// Escape ký tự đặc biệt HTML.

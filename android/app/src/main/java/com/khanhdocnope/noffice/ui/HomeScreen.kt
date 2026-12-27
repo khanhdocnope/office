@@ -63,6 +63,8 @@ import com.khanhdocnope.noffice.core.formatRelativeTime
 @Composable
 fun HomeScreen(
     recentFiles: List<RecentFile>,
+    themeMode: ThemeMode,
+    onCycleThemeMode: () -> Unit,
     onOpenFile: () -> Unit,
     onOpenRecent: (RecentFile) -> Unit,
     onRemoveRecent: (RecentFile) -> Unit,
@@ -119,10 +121,13 @@ fun HomeScreen(
                     .verticalScroll(rememberScrollState()),
             ) {
                 Spacer(Modifier.height(if (isCompact) 12.dp else 20.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     NofficeLogoBadge()
                     Spacer(Modifier.width(14.dp))
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Noffice",
                             style = MaterialTheme.typography.displaySmall,
@@ -133,6 +138,27 @@ fun HomeScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.onSurfaceVariant,
                         )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = colors.surfaceVariant,
+                        border = BorderStroke(0.5.dp, colors.outlineVariant),
+                        modifier = Modifier
+                            .heightIn(min = 40.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable { onCycleThemeMode() },
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = themeMode.label,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.onSurface,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
 

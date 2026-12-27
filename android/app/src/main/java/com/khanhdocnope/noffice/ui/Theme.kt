@@ -8,36 +8,60 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+enum class ThemeMode(val label: String) {
+    SYSTEM("Hệ thống"),
+    LIGHT("Kem sáng"),
+    DARK("Tối");
+
+    fun next(): ThemeMode = when (this) {
+        SYSTEM -> LIGHT
+        LIGHT -> DARK
+        DARK -> SYSTEM
+    }
+
+    companion object {
+        fun fromStored(value: String?): ThemeMode = when (value) {
+            LIGHT.name -> LIGHT
+            DARK.name -> DARK
+            else -> SYSTEM
+        }
+    }
+}
+
+val LocalIsDarkTheme = compositionLocalOf { false }
+
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF2563EB),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFDBEAFE),
+    primary = Color(0xFF1D4ED8),
+    onPrimary = Color(0xFFFBF6EC),
+    primaryContainer = Color(0xFFDCE6F9),
     onPrimaryContainer = Color(0xFF1E3A8A),
-    secondary = Color(0xFF475569),
-    onSecondary = Color(0xFFFFFFFF),
-    background = Color(0xFFF3F5F8),
-    onBackground = Color(0xFF0F172A),
-    surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF0F172A),
-    surfaceVariant = Color(0xFFEEF2F6),
-    onSurfaceVariant = Color(0xFF64748B),
-    surfaceTint = Color(0xFFFFFFFF),
-    surfaceContainer = Color(0xFFFFFFFF),
-    surfaceContainerHigh = Color(0xFFF8FAFC),
-    surfaceContainerHighest = Color(0xFFE2E8F0),
-    tertiaryContainer = Color(0xFFFFFBEB),
-    onTertiaryContainer = Color(0xFF78350F),
-    error = Color(0xFFDC2626),
-    errorContainer = Color(0xFFFEF2F2),
-    onErrorContainer = Color(0xFF991B1B),
-    outline = Color(0xFF94A3B8),
-    outlineVariant = Color(0xFFE2E8F0),
+    secondary = Color(0xFF5C5246),
+    onSecondary = Color(0xFFFBF6EC),
+    background = Color(0xFFF4EDE0),
+    onBackground = Color(0xFF2B241C),
+    surface = Color(0xFFFBF6EC),
+    onSurface = Color(0xFF2B241C),
+    surfaceVariant = Color(0xFFEBE2D1),
+    onSurfaceVariant = Color(0xFF6B6052),
+    surfaceTint = Color(0xFFFBF6EC),
+    surfaceContainer = Color(0xFFFBF6EC),
+    surfaceContainerHigh = Color(0xFFF2EADF),
+    surfaceContainerHighest = Color(0xFFE5DAC7),
+    tertiaryContainer = Color(0xFFF5E6C8),
+    onTertiaryContainer = Color(0xFF6B4414),
+    error = Color(0xFFC22D2D),
+    errorContainer = Color(0xFFF8E5E1),
+    onErrorContainer = Color(0xFF7F1D1D),
+    outline = Color(0xFF9C8D78),
+    outlineVariant = Color(0xFFD5C8B3),
 )
 
 private val DarkColors = darkColorScheme(
@@ -62,8 +86,8 @@ private val DarkColors = darkColorScheme(
     error = Color(0xFFF87171),
     errorContainer = Color(0xFF2D1618),
     onErrorContainer = Color(0xFFFECACA),
-    outline = Color(0xFF475569),
-    outlineVariant = Color(0xFF2D333B),
+    outline = Color(0xFF64748B),
+    outlineVariant = Color(0xFF334155),
 )
 
 private val NofficeTypography = Typography(
@@ -116,27 +140,27 @@ data class FormatPalette(val accent: Color, val softBg: Color)
 
 @Composable
 fun formatPalette(format: String): FormatPalette {
-    val dark = isSystemInDarkTheme()
+    val dark = LocalIsDarkTheme.current
     return when (format.lowercase()) {
-        "docx", "docm", "doc" -> if (dark) {
+        "docx", "docm", "doc", "rtf", "odt" -> if (dark) {
             FormatPalette(Color(0xFF60A5FA), Color(0xFF172554))
         } else {
-            FormatPalette(Color(0xFF2563EB), Color(0xFFEFF6FF))
+            FormatPalette(Color(0xFF1D4ED8), Color(0xFFE3EBF8))
         }
         "pdf" -> if (dark) {
             FormatPalette(Color(0xFFF87171), Color(0xFF3F1616))
         } else {
-            FormatPalette(Color(0xFFDC2626), Color(0xFFFEF2F2))
+            FormatPalette(Color(0xFFB91C1C), Color(0xFFF7E2DC))
         }
-        "xlsx", "xlsm", "xls", "csv", "tsv" -> if (dark) {
+        "xlsx", "xlsm", "xls", "xlsb", "ods", "csv", "tsv" -> if (dark) {
             FormatPalette(Color(0xFF34D399), Color(0xFF064E3B))
         } else {
-            FormatPalette(Color(0xFF059669), Color(0xFFECFDF5))
+            FormatPalette(Color(0xFF047857), Color(0xFFDFEFE5))
         }
         else -> if (dark) {
             FormatPalette(Color(0xFF94A3B8), Color(0xFF1E293B))
         } else {
-            FormatPalette(Color(0xFF475569), Color(0xFFF1F5F9))
+            FormatPalette(Color(0xFF5C5246), Color(0xFFEBE2D1))
         }
     }
 }
@@ -146,14 +170,16 @@ fun NofficeTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
-        typography = NofficeTypography,
-        shapes = Shapes(
-            small = RoundedCornerShape(8.dp),
-            medium = RoundedCornerShape(14.dp),
-            large = RoundedCornerShape(18.dp),
-        ),
-        content = content,
-    )
+    CompositionLocalProvider(LocalIsDarkTheme provides darkTheme) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) DarkColors else LightColors,
+            typography = NofficeTypography,
+            shapes = Shapes(
+                small = RoundedCornerShape(8.dp),
+                medium = RoundedCornerShape(14.dp),
+                large = RoundedCornerShape(18.dp),
+            ),
+            content = content,
+        )
+    }
 }

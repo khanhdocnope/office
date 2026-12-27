@@ -55,7 +55,11 @@ sealed interface AppState {
 }
 
 @Composable
-fun NofficeApp(incomingUris: Flow<Uri>) {
+fun NofficeApp(
+    incomingUris: Flow<Uri>,
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    onCycleThemeMode: () -> Unit = {},
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var state by remember { mutableStateOf<AppState>(AppState.Home) }
@@ -182,6 +186,8 @@ fun NofficeApp(incomingUris: Flow<Uri>) {
         when (val s = state) {
             AppState.Home -> HomeScreen(
                 recentFiles = recentFiles,
+                themeMode = themeMode,
+                onCycleThemeMode = onCycleThemeMode,
                 onOpenFile = { picker.launch(arrayOf("*/*")) },
                 onOpenRecent = { item -> openRecent(item) },
                 onRemoveRecent = { item -> removeRecent(item) },

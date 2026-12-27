@@ -6,7 +6,6 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,7 +34,7 @@ private const val INTERNAL_HOST = "noffice.invalid"
  */
 @Composable
 fun FlowView(handle: Long) {
-    val darkTheme = isSystemInDarkTheme()
+    val darkTheme = LocalIsDarkTheme.current
     var html by remember(handle) { mutableStateOf<String?>(null) }
     var failed by remember(handle) { mutableStateOf(false) }
 
@@ -69,7 +68,7 @@ fun FlowView(handle: Long) {
                 if (darkTheme) {
                     currentHtml.replaceFirst("<html lang=\"vi\">", "<html lang=\"vi\" class=\"dark\">")
                 } else {
-                    currentHtml
+                    currentHtml.replaceFirst("<html lang=\"vi\">", "<html lang=\"vi\" class=\"light\">")
                 }
             }
             key(handle, darkTheme) {
@@ -89,7 +88,7 @@ fun FlowView(handle: Long) {
 
 @SuppressLint("SetJavaScriptEnabled")
 private fun configureWebView(webView: WebView, handle: Long, html: String, darkTheme: Boolean) {
-    webView.setBackgroundColor((if (darkTheme) 0xFF0E1116 else 0xFFF1F4F8).toInt())
+    webView.setBackgroundColor((if (darkTheme) 0xFF0E1116 else 0xFFF4EDE0).toInt())
     val s = webView.settings
     s.javaScriptEnabled = false
     s.allowFileAccess = false
