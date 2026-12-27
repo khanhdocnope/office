@@ -716,9 +716,11 @@ mod tests {
             .unwrap();
         assert!(matches!(err, OfficeError::Encrypted), "{err:?}");
 
+        // Fixture này chỉ gồm magic OLE + số 0 (header CFB hỏng, không có luồng
+        // EncryptedPackage) nên phải báo Corrupted, không phải Encrypted.
         let xls = include_bytes!("../../../tests/fixtures/xlsx/encrypted.xls");
         let err = open_bytes(&XlsHandler, "encrypted.xls", xls).err().unwrap();
-        assert!(matches!(err, OfficeError::Encrypted), "{err:?}");
+        assert!(matches!(err, OfficeError::Corrupted { .. }), "{err:?}");
     }
 
     #[test]

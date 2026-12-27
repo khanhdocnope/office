@@ -6,7 +6,7 @@ use std::fs::File;
 use std::io::BufReader;
 
 use calamine::{Data, Ods, Reader, SheetVisible, Xls, Xlsb};
-use office_common::{DocSource, OfficeError, OpenContext};
+use office_common::{cfb::Cfb, DocSource, OfficeError, OpenContext};
 use office_ir::{Cell, CellStyle, DocumentIr, Sheet, SheetDoc, Warning};
 
 use crate::make_sheet_ir;
@@ -17,6 +17,15 @@ const MAX_COLS: u32 = 16_384;
 
 pub(crate) fn open_xls(source: &DocSource, ctx: &OpenContext) -> Result<DocumentIr, OfficeError> {
     ctx.cancel.check()?;
+    // Gói .xls bị mã hóa là container OLE chứa EncryptedPackage/EncryptionInfo
+    // thay cho luồng Workbook; nhận diện ở đây để báo Encrypted thay vì lỗi CFB chung.
+    if let Ok(bytes) = source.read_all_limited(ctx.limits.max_file_bytes) {
+        if let Ok(cfb) = Cfb::open(&bytes) {
+            if cfb.has_stream("EncryptedPackage") || cfb.has_stream("EncryptionInfo") {
+                return Err(OfficeError::Encrypted);
+            }
+        }
+    }
     let file = source.open()?;
     let workbook = Xls::new(BufReader::new(file)).map_err(|e| map_calamine_err("xls", e))?;
     open_with_reader("xls", workbook, ctx)
