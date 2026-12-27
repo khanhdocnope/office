@@ -16,6 +16,8 @@ object NativeBridge {
     /** Trả JSON `{ok, handle, info}` hoặc `{ok:false, error:{kind, message}}`. */
     external fun nativeOpen(path: String, displayName: String): String
 
+    external fun nativeOpenWithPassword(path: String, displayName: String, password: String): String
+
     external fun nativeClose(handle: Long)
 
     /** 8 byte header (u32 LE width, height) + RGBA; mảng rỗng nếu lỗi. */

@@ -38,13 +38,13 @@ private const val MAX_COPY_BYTES = 300L * 1024 * 1024
  * đối với tệp nhỏ hơn 15 MB (kèm băm SHA-256 chống trùng lặp).
  * Blocking — gọi trên Dispatchers.IO.
  */
-fun openFromUri(context: Context, uri: Uri): OpenFlowOutcome {
+fun openFromUri(context: Context, uri: Uri, password: String? = null): OpenFlowOutcome {
     val copied = copyUriToCache(context, uri)
     val ok = when (copied) {
         is CopyOutcome.Ok -> copied
         is CopyOutcome.Error -> return OpenFlowOutcome.Failed(copied.kind, copied.message)
     }
-    return when (val result = OfficeEngine.open(ok.path, ok.displayName)) {
+    return when (val result = OfficeEngine.open(ok.path, ok.displayName, password)) {
         is OpenOutcome.Success -> {
             if (ok.sizeBytes < RecentStore.MAX_SAVE_BYTES) {
                 runCatching {
@@ -76,13 +76,13 @@ fun openFromUri(context: Context, uri: Uri): OpenFlowOutcome {
  * Mở lại một tệp đã lưu bản sao trong `filesDir/library/`.
  * Blocking — gọi trên Dispatchers.IO.
  */
-fun openFromRecent(context: Context, item: RecentFile): OpenFlowOutcome {
+fun openFromRecent(context: Context, item: RecentFile, password: String? = null): OpenFlowOutcome {
     val file = RecentStore.fileFor(context, item)
     if (!file.isFile) {
         RecentStore.remove(context, item.id)
         return OpenFlowOutcome.Failed("io", "Bản sao nội bộ của tệp này không còn tồn tại.")
     }
-    return when (val result = OfficeEngine.open(file.absolutePath, item.displayName)) {
+    return when (val result = OfficeEngine.open(file.absolutePath, item.displayName, password)) {
         is OpenOutcome.Success -> {
             RecentStore.touch(context, item.id)
             OpenFlowOutcome.Ready(result.handle, result.info, item.displayName)

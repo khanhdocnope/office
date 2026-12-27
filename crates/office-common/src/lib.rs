@@ -11,6 +11,8 @@ use office_ir::{DocumentIr, PageSize};
 use roxmltree::{Document, Node, ParsingOptions};
 use zip::ZipArchive;
 
+pub mod cfb;
+
 // ---------------------------------------------------------------------------
 // Lỗi
 // ---------------------------------------------------------------------------
@@ -275,11 +277,24 @@ pub enum ProbeResult {
 pub struct OpenContext {
     pub limits: Limits,
     pub cancel: CancellationToken,
+    pub password: Option<String>,
 }
 
 impl OpenContext {
     pub fn new(limits: Limits, cancel: CancellationToken) -> Self {
-        Self { limits, cancel }
+        Self {
+            limits,
+            cancel,
+            password: None,
+        }
+    }
+
+    pub fn with_password(limits: Limits, cancel: CancellationToken, password: Option<String>) -> Self {
+        Self {
+            limits,
+            cancel,
+            password,
+        }
     }
 }
 

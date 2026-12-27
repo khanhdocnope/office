@@ -34,9 +34,13 @@ sealed interface OpenOutcome {
 object OfficeEngine {
     const val API_VERSION = 1
 
-    fun open(path: String, displayName: String): OpenOutcome {
+    fun open(path: String, displayName: String, password: String? = null): OpenOutcome {
         val raw = try {
-            NativeBridge.nativeOpen(path, displayName)
+            if (password.isNullOrEmpty()) {
+                NativeBridge.nativeOpen(path, displayName)
+            } else {
+                NativeBridge.nativeOpenWithPassword(path, displayName, password)
+            }
         } catch (e: Throwable) {
             return OpenOutcome.Failure(
                 "internal",

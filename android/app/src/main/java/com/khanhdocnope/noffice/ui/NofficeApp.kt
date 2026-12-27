@@ -61,6 +61,9 @@ fun NofficeApp(incomingUris: Flow<Uri>) {
     var state by remember { mutableStateOf<AppState>(AppState.Home) }
     var busy by remember { mutableStateOf(false) }
     var recentFiles by remember { mutableStateOf<List<RecentFile>>(emptyList()) }
+    var pendingUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingRecent by remember { mutableStateOf<RecentFile?>(null) }
+    var triedPassword by remember { mutableStateOf(false) }
     val latestState by rememberUpdatedState(state)
     val latestBusy by rememberUpdatedState(busy)
 
@@ -75,19 +78,26 @@ fun NofficeApp(incomingUris: Flow<Uri>) {
         runCatching { clearOpenCache(context) }
     }
 
-    fun openUri(uri: Uri) {
+    fun openUri(uri: Uri, password: String? = null) {
         if (latestBusy) return
         busy = true
+        pendingUri = uri
+        pendingRecent = null
+        triedPassword = !password.isNullOrEmpty()
         closeReady()
         state = AppState.Loading
         scope.launch {
-            val outcome = withContext(Dispatchers.IO) { openFromUri(context, uri) }
+            val outcome = withContext(Dispatchers.IO) { openFromUri(context, uri, password) }
             state = when (outcome) {
-                is OpenFlowOutcome.Ready -> AppState.Ready(
-                    handle = outcome.handle,
-                    info = outcome.info,
-                    displayName = outcome.displayName,
-                )
+                is OpenFlowOutcome.Ready -> {
+                    pendingUri = null
+                    triedPassword = false
+                    AppState.Ready(
+                        handle = outcome.handle,
+                        info = outcome.info,
+                        displayName = outcome.displayName,
+                    )
+                }
                 is OpenFlowOutcome.Failed -> AppState.Error(outcome.kind, outcome.detail)
             }
             refreshRecents()
@@ -95,19 +105,26 @@ fun NofficeApp(incomingUris: Flow<Uri>) {
         }
     }
 
-    fun openRecent(item: RecentFile) {
+    fun openRecent(item: RecentFile, password: String? = null) {
         if (latestBusy) return
         busy = true
+        pendingRecent = item
+        pendingUri = null
+        triedPassword = !password.isNullOrEmpty()
         closeReady()
         state = AppState.Loading
         scope.launch {
-            val outcome = withContext(Dispatchers.IO) { openFromRecent(context, item) }
+            val outcome = withContext(Dispatchers.IO) { openFromRecent(context, item, password) }
             state = when (outcome) {
-                is OpenFlowOutcome.Ready -> AppState.Ready(
-                    handle = outcome.handle,
-                    info = outcome.info,
-                    displayName = outcome.displayName,
-                )
+                is OpenFlowOutcome.Ready -> {
+                    pendingRecent = null
+                    triedPassword = false
+                    AppState.Ready(
+                        handle = outcome.handle,
+                        info = outcome.info,
+                        displayName = outcome.displayName,
+                    )
+                }
                 is OpenFlowOutcome.Failed -> AppState.Error(outcome.kind, outcome.detail)
             }
             refreshRecents()
@@ -171,7 +188,27 @@ fun NofficeApp(incomingUris: Flow<Uri>) {
                 onClearAllRecents = { clearAllRecents() },
             )
             AppState.Loading -> LoadingView()
-            is AppState.Error -> ErrorScreen(kind = s.kind, detail = s.detail, onBack = { goHome() })
+            is AppState.Error -> ErrorScreen(
+                kind = s.kind,
+                detail = s.detail,
+                onBack = {
+                    pendingUri = null
+                    pendingRecent = null
+                    triedPassword = false
+                    goHome()
+                },
+                onSubmitPassword = if (pendingUri != null || pendingRecent != null) {
+                    { pwd ->
+                        val u = pendingUri
+                        val r = pendingRecent
+                        when {
+                            u != null -> openUri(u, pwd)
+                            r != null -> openRecent(r, pwd)
+                        }
+                    }
+                } else null,
+                triedPassword = triedPassword,
+            )
             is AppState.Ready -> {
                 BackHandler(onBack = { goHome() })
                 DocumentScreen(state = s, onBack = { goHome() })

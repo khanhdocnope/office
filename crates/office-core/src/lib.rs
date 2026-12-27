@@ -43,10 +43,18 @@ impl FormatRegistry {
         #[cfg(feature = "format-pdf")]
         handlers.push(Box::new(office_pdf::PdfHandler::new()));
         #[cfg(feature = "format-docx")]
-        handlers.push(Box::new(office_docx::DocxHandler));
+        {
+            handlers.push(Box::new(office_docx::DocxHandler));
+            handlers.push(Box::new(office_docx::DocHandler));
+            handlers.push(Box::new(office_docx::RtfHandler));
+            handlers.push(Box::new(office_docx::OdtHandler));
+        }
         #[cfg(feature = "format-sheet")]
         {
             handlers.push(Box::new(office_xlsx::XlsxHandler));
+            handlers.push(Box::new(office_xlsx::XlsHandler));
+            handlers.push(Box::new(office_xlsx::XlsbHandler));
+            handlers.push(Box::new(office_xlsx::OdsHandler));
             handlers.push(Box::new(office_xlsx::CsvHandler));
         }
         handlers.push(Box::new(office_txt::MarkdownHandler));
@@ -298,13 +306,26 @@ impl Engine {
     }
 
     pub fn open(&self, path: &str, display_name: &str) -> Result<(u64, DocumentInfo), OfficeError> {
+        self.open_with_password(path, display_name, None)
+    }
+
+    pub fn open_with_password(
+        &self,
+        path: &str,
+        display_name: &str,
+        password: Option<String>,
+    ) -> Result<(u64, DocumentInfo), OfficeError> {
         let source = DocSource::new(path, &self.limits)?;
         let hint = OpenHint::from_name(if display_name.is_empty() {
             path
         } else {
             display_name
         });
-        let ctx = OpenContext::new(self.limits.clone(), CancellationToken::new());
+        let ctx = OpenContext::with_password(
+            self.limits.clone(),
+            CancellationToken::new(),
+            password,
+        );
         let opened = self.registry.open(&source, &hint, &ctx)?;
         let ir = opened.ir;
         let title = ir
@@ -480,10 +501,18 @@ mod tests {
         #[cfg(feature = "format-pdf")]
         assert!(ids.contains(&"pdf"));
         #[cfg(feature = "format-docx")]
-        assert!(ids.contains(&"docx"));
+        {
+            assert!(ids.contains(&"docx"));
+            assert!(ids.contains(&"doc"));
+            assert!(ids.contains(&"rtf"));
+            assert!(ids.contains(&"odt"));
+        }
         #[cfg(feature = "format-sheet")]
         {
             assert!(ids.contains(&"xlsx"));
+            assert!(ids.contains(&"xls"));
+            assert!(ids.contains(&"xlsb"));
+            assert!(ids.contains(&"ods"));
             assert!(ids.contains(&"csv"));
         }
     }

@@ -100,6 +100,40 @@ pub extern "system" fn Java_com_khanhdocnope_noffice_core_NativeBridge_nativeOpe
     to_jstring(&mut env, &json)
 }
 
+
+#[no_mangle]
+pub extern "system" fn Java_com_khanhdocnope_noffice_core_NativeBridge_nativeOpenWithPassword(
+    mut env: JNIEnv,
+    _this: JObject,
+    path: JString,
+    display_name: JString,
+    password: JString,
+) -> jstring {
+    let json = catch_unwind(AssertUnwindSafe(|| {
+        let path = read_jstring(&mut env, &path);
+        let name = read_jstring(&mut env, &display_name);
+        let pwd = read_jstring(&mut env, &password);
+        let pwd_opt = if pwd.is_empty() { None } else { Some(pwd) };
+        let response = match ENGINE.open_with_password(&path, &name, pwd_opt) {
+            Ok((handle, info)) => OpenResponse {
+                ok: true,
+                handle: Some(handle),
+                info: Some(info),
+                error: None,
+            },
+            Err(e) => OpenResponse {
+                ok: false,
+                handle: None,
+                info: None,
+                error: Some(error_dto(&e)),
+            },
+        };
+        serde_json::to_string(&response).unwrap_or_else(|_| INTERNAL_JSON.to_string())
+    }))
+    .unwrap_or_else(|_| INTERNAL_JSON.to_string());
+    to_jstring(&mut env, &json)
+}
+
 #[no_mangle]
 pub extern "system" fn Java_com_khanhdocnope_noffice_core_NativeBridge_nativeClose(
     _env: JNIEnv,

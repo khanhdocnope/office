@@ -13,6 +13,8 @@ use office_common::{DocSource, FormatHandler, OfficeError, OpenContext, OpenHint
 use office_ir::{DocumentBody, DocumentIr, DocumentMeta, SheetDoc, SCHEMA_VERSION};
 
 #[cfg(feature = "sheet-calamine")]
+mod other;
+#[cfg(feature = "sheet-calamine")]
 mod styles;
 #[cfg(feature = "sheet-calamine")]
 mod xlsx;
@@ -51,6 +53,102 @@ impl FormatHandler for XlsxHandler {
             let _ = source;
             Err(OfficeError::Unsupported {
                 hint: Some("chưa bật engine đọc XLSX (cờ sheet-calamine)".into()),
+            })
+        }
+    }
+}
+
+/// Handler XLS (Excel 97–2003 BIFF).
+pub struct XlsHandler;
+
+impl FormatHandler for XlsHandler {
+    fn id(&self) -> &'static str {
+        "xls"
+    }
+
+    fn probe(&self, _source: &DocSource, hint: &OpenHint) -> ProbeResult {
+        if hint.ext_is(&["xls"]) {
+            ProbeResult::Strong
+        } else {
+            ProbeResult::NoMatch
+        }
+    }
+
+    fn open(&self, source: &DocSource, ctx: &OpenContext) -> Result<DocumentIr, OfficeError> {
+        ctx.cancel.check()?;
+        #[cfg(feature = "sheet-calamine")]
+        {
+            other::open_xls(source, ctx)
+        }
+        #[cfg(not(feature = "sheet-calamine"))]
+        {
+            let _ = source;
+            Err(OfficeError::Unsupported {
+                hint: Some("chưa bật engine đọc XLS (cờ sheet-calamine)".into()),
+            })
+        }
+    }
+}
+
+/// Handler XLSB (Excel Binary Workbook).
+pub struct XlsbHandler;
+
+impl FormatHandler for XlsbHandler {
+    fn id(&self) -> &'static str {
+        "xlsb"
+    }
+
+    fn probe(&self, _source: &DocSource, hint: &OpenHint) -> ProbeResult {
+        if hint.ext_is(&["xlsb"]) {
+            ProbeResult::Strong
+        } else {
+            ProbeResult::NoMatch
+        }
+    }
+
+    fn open(&self, source: &DocSource, ctx: &OpenContext) -> Result<DocumentIr, OfficeError> {
+        ctx.cancel.check()?;
+        #[cfg(feature = "sheet-calamine")]
+        {
+            other::open_xlsb(source, ctx)
+        }
+        #[cfg(not(feature = "sheet-calamine"))]
+        {
+            let _ = source;
+            Err(OfficeError::Unsupported {
+                hint: Some("chưa bật engine đọc XLSB (cờ sheet-calamine)".into()),
+            })
+        }
+    }
+}
+
+/// Handler ODS (OpenDocument Spreadsheet).
+pub struct OdsHandler;
+
+impl FormatHandler for OdsHandler {
+    fn id(&self) -> &'static str {
+        "ods"
+    }
+
+    fn probe(&self, _source: &DocSource, hint: &OpenHint) -> ProbeResult {
+        if hint.ext_is(&["ods"]) {
+            ProbeResult::Strong
+        } else {
+            ProbeResult::NoMatch
+        }
+    }
+
+    fn open(&self, source: &DocSource, ctx: &OpenContext) -> Result<DocumentIr, OfficeError> {
+        ctx.cancel.check()?;
+        #[cfg(feature = "sheet-calamine")]
+        {
+            other::open_ods(source, ctx)
+        }
+        #[cfg(not(feature = "sheet-calamine"))]
+        {
+            let _ = source;
+            Err(OfficeError::Unsupported {
+                hint: Some("chưa bật engine đọc ODS (cờ sheet-calamine)".into()),
             })
         }
     }
@@ -99,7 +197,7 @@ impl FormatHandler for CsvHandler {
 
 /// Danh sách handler bảng tính theo thứ tự đăng ký (dùng cho test/registry).
 pub fn handlers() -> Vec<Arc<dyn FormatHandler>> {
-    vec![Arc::new(XlsxHandler), Arc::new(CsvHandler)]
+    vec![Arc::new(XlsxHandler), Arc::new(XlsHandler), Arc::new(XlsbHandler), Arc::new(OdsHandler), Arc::new(CsvHandler)]
 }
 
 pub(crate) fn make_sheet_ir(
@@ -613,10 +711,10 @@ mod tests {
         assert!(matches!(err, OfficeError::Encrypted), "{err:?}");
 
         let xls = include_bytes!("../../../tests/fixtures/xlsx/encrypted.xls");
-        let err = open_bytes(&XlsxHandler, "encrypted.xls", xls)
+        let err = open_bytes(&XlsHandler, "encrypted.xls", xls)
             .err()
             .unwrap();
-        assert!(matches!(err, OfficeError::Unsupported { .. }), "{err:?}");
+        assert!(matches!(err, OfficeError::Encrypted), "{err:?}");
     }
 
     #[test]

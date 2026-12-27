@@ -12,8 +12,11 @@ use office_common::{
 };
 use office_ir::{AssetStore, DocumentBody, DocumentIr, DocumentMeta, Warning, SCHEMA_VERSION};
 
+mod doc;
 mod document;
+mod odt;
 mod rels;
+mod rtf;
 mod styles;
 
 use document::{parse_body, ParseCtx};
@@ -160,6 +163,74 @@ impl FormatHandler for DocxHandler {
             body: DocumentBody::Flow(flow),
             assets,
         })
+    }
+}
+
+
+/// Handler Word 97–2003 (`.doc` nhị phân OLE2/CFB).
+pub struct DocHandler;
+
+impl FormatHandler for DocHandler {
+    fn id(&self) -> &'static str {
+        "doc"
+    }
+
+    fn probe(&self, _source: &DocSource, hint: &OpenHint) -> ProbeResult {
+        if hint.ext_is(&["doc"]) {
+            ProbeResult::Strong
+        } else {
+            ProbeResult::NoMatch
+        }
+    }
+
+    fn open(&self, source: &DocSource, ctx: &OpenContext) -> Result<DocumentIr, OfficeError> {
+        doc::open_doc(source, ctx)
+    }
+}
+
+/// Handler RTF (`.rtf`).
+pub struct RtfHandler;
+
+impl FormatHandler for RtfHandler {
+    fn id(&self) -> &'static str {
+        "rtf"
+    }
+
+    fn probe(&self, source: &DocSource, hint: &OpenHint) -> ProbeResult {
+        if hint.ext_is(&["rtf"]) {
+            return ProbeResult::Strong;
+        }
+        if let Ok(head) = source.read_head(8) {
+            if head.starts_with(b"{\rtf") {
+                return ProbeResult::Strong;
+            }
+        }
+        ProbeResult::NoMatch
+    }
+
+    fn open(&self, source: &DocSource, ctx: &OpenContext) -> Result<DocumentIr, OfficeError> {
+        rtf::open_rtf(source, ctx)
+    }
+}
+
+/// Handler OpenDocument Text (`.odt`).
+pub struct OdtHandler;
+
+impl FormatHandler for OdtHandler {
+    fn id(&self) -> &'static str {
+        "odt"
+    }
+
+    fn probe(&self, _source: &DocSource, hint: &OpenHint) -> ProbeResult {
+        if hint.ext_is(&["odt"]) {
+            ProbeResult::Strong
+        } else {
+            ProbeResult::NoMatch
+        }
+    }
+
+    fn open(&self, source: &DocSource, ctx: &OpenContext) -> Result<DocumentIr, OfficeError> {
+        odt::open_odt(source, ctx)
     }
 }
 

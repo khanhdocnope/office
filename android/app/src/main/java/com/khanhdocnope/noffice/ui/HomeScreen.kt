@@ -223,7 +223,7 @@ fun HomeScreen(
                             name = "Word",
                             description = "Tài liệu định dạng dòng chảy, bảng và ảnh",
                             badge = "W",
-                            extensions = "DOCX · DOCM",
+                            extensions = "DOCX · DOC · RTF · ODT",
                             formatKey = "docx",
                             compact = isCompact,
                         )
@@ -241,7 +241,7 @@ fun HomeScreen(
                             name = "Bảng tính",
                             description = "Nhiều trang tính, ô gộp và định dạng",
                             badge = "X",
-                            extensions = "XLSX · CSV",
+                            extensions = "XLSX · XLS · XLSB · ODS · CSV",
                             formatKey = "xlsx",
                             compact = isCompact,
                         )
