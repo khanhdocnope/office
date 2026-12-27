@@ -4,56 +4,158 @@ use office_ir::{Align, DocumentIr, FlowBlock, FlowDoc, Inline, TableCell, TableR
 use std::fmt::Write;
 
 const CSS: &str = r#"
-:root { color-scheme: light; }
+:root { color-scheme: light dark; }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {
-  background: #efece6;
-  color: #1c1c1e;
+  background: #f1f4f8;
+  color: #111827;
   font-family: "Roboto", "Noto Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
   font-size: 16px;
-  line-height: 1.5;
+  line-height: 1.62;
   -webkit-text-size-adjust: 100%;
   overflow-wrap: anywhere;
 }
 .doc {
   max-width: 820px;
   margin: 0 auto;
-  padding: 22px 18px 56px;
+  padding: 28px 20px 64px;
   background: #ffffff;
   min-height: 100vh;
 }
-h1, h2, h3, h4, h5, h6 { line-height: 1.25; margin: 1.1em 0 0.45em; font-weight: 700; }
-h1 { font-size: 1.75em; } h2 { font-size: 1.45em; } h3 { font-size: 1.25em; }
-h4 { font-size: 1.1em; } h5 { font-size: 1.0em; } h6 { font-size: 0.92em; color: #555; }
-p { margin: 0 0 0.7em; }
-.li { margin: 0.15em 0 0.15em 0; }
-.li .marker { display: inline-block; min-width: 1.4em; color: #444; }
-table { border-collapse: collapse; width: 100%; margin: 0.6em 0 1em; font-size: 0.93em; }
-td, th { border: 1px solid #b9b9b9; padding: 5px 7px; vertical-align: top; text-align: left; }
-td > :last-child { margin-bottom: 0; }
-td > :first-child { margin-top: 0; }
-img.img { max-width: 100%; height: auto; display: block; margin: 0.6em auto; }
-figure { margin: 0.6em 0; }
-.fallback { border: 1px dashed #9a9a9a; border-radius: 6px; padding: 8px 10px; margin: 0.5em 0; color: #555; background: #fafafa; font-size: 0.92em; }
-pre { background: #f4f4f4; border-radius: 6px; padding: 10px; overflow-x: auto; font-size: 0.88em; }
-code { font-family: ui-monospace, "Roboto Mono", monospace; background: #f2f2f2; padding: 0 3px; border-radius: 3px; font-size: 0.9em; }
-pre code { background: transparent; padding: 0; }
-blockquote { margin: 0.6em 0; padding: 2px 0 2px 12px; border-left: 3px solid #c5c5c5; color: #444; }
-hr { border: none; border-top: 1px solid #d0d0d0; margin: 1em 0; }
-hr.pagebreak { border-top: 2px dashed #bdbdbd; margin: 1.4em 0; }
-.link { color: #1a56b0; text-decoration: underline; }
-.u { text-decoration: underline; }
+@media (min-width: 860px) {
+  body { padding: 20px 16px; }
+  .doc {
+    min-height: calc(100vh - 40px);
+    padding: 40px 48px 72px;
+    border-radius: 14px;
+    box-shadow: 0 2px 14px rgba(15, 23, 42, 0.06), 0 0 0 1px rgba(15, 23, 42, 0.04);
+  }
+}
+h1, h2, h3, h4, h5, h6 {
+  line-height: 1.28;
+  margin: 1.25em 0 0.45em;
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: -0.015em;
+}
+h1 { font-size: 1.72em; padding-bottom: 0.25em; border-bottom: 1px solid #e5e7eb; margin-top: 0.4em; }
+h2 { font-size: 1.4em; }
+h3 { font-size: 1.2em; }
+h4 { font-size: 1.06em; }
+h5 { font-size: 0.98em; }
+h6 { font-size: 0.9em; color: #475569; }
+p { margin: 0 0 0.78em; }
+.li { margin: 0.24em 0; }
+.li .marker { display: inline-block; min-width: 1.55em; color: #2563eb; font-weight: 600; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.9em 0 1.25em;
+  font-size: 0.92em;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid #d8dee6;
+}
+th {
+  background: #f1f5f9;
+  color: #0f172a;
+  font-weight: 600;
+}
+tr:nth-child(even) td { background: #fafbfd; }
+td, th {
+  border: 1px solid #dde3eb;
+  padding: 7px 10px;
+  vertical-align: top;
+  text-align: left;
+}
+td > :last-child, th > :last-child { margin-bottom: 0; }
+td > :first-child, th > :first-child { margin-top: 0; }
+img.img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 0.9em auto;
+  border-radius: 6px;
+}
+figure { margin: 0.9em 0; }
+.fallback {
+  border: 1px dashed #cbd5e1;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin: 0.7em 0;
+  color: #475569;
+  background: #f8fafc;
+  font-size: 0.9em;
+}
+pre {
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 12px 14px;
+  overflow-x: auto;
+  font-size: 0.87em;
+  line-height: 1.5;
+}
+code {
+  font-family: ui-monospace, "Roboto Mono", monospace;
+  background: #eff2f6;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 0.89em;
+  color: #0f172a;
+}
+pre code { background: transparent; padding: 0; color: inherit; }
+blockquote {
+  margin: 0.85em 0;
+  padding: 8px 14px;
+  border-left: 3.5px solid #2563eb;
+  background: #f8fafc;
+  border-radius: 0 8px 8px 0;
+  color: #334155;
+}
+blockquote > :last-child { margin-bottom: 0; }
+hr { border: none; border-top: 1px solid #e2e8f0; margin: 1.2em 0; }
+hr.pagebreak {
+  border-top: 2px dashed #cbd5e1;
+  margin: 1.8em 0;
+}
+.link { color: #2563eb; text-decoration: underline; text-underline-offset: 2px; }
+.u { text-decoration: underline; text-underline-offset: 2px; }
 .s { text-decoration: line-through; }
 .sub { font-size: 0.75em; vertical-align: sub; }
 .sup { font-size: 0.75em; vertical-align: super; }
 .center { text-align: center; } .right { text-align: right; } .justify { text-align: justify; }
-.meta { color: #666; font-size: 0.85em; margin-bottom: 1em; }
-.warn { background: #fff6d6; border: 1px solid #e6c65c; border-radius: 6px; padding: 8px 10px; margin-bottom: 1em; font-size: 0.88em; color: #5a4700; }
+.meta { color: #64748b; font-size: 0.85em; margin-bottom: 1.1em; }
+.warn {
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-bottom: 1.2em;
+  font-size: 0.88em;
+  color: #78350f;
+}
+.warn ul { margin: 0.35em 0 0; padding-left: 1.25em; }
 @media (prefers-color-scheme: dark) {
-  body { background: #17171a; }
-  .doc { background: #f6f4ef; color: #161616; }
-  .fallback { background: #ececec; }
+  body { background: #0e1116; color: #e5e7eb; }
+  .doc { background: #161b22; color: #e5e7eb; box-shadow: none; }
+  h1, h2, h3, h4, h5 { color: #f8fafc; }
+  h1 { border-bottom-color: #2d333b; }
+  h6 { color: #9ca3af; }
+  .li .marker { color: #60a5fa; }
+  table { border-color: #30363d; }
+  th { background: #1f2630; color: #f1f5f9; }
+  tr:nth-child(even) td { background: #1a2029; }
+  td, th { border-color: #30363d; }
+  .fallback { background: #1c2128; border-color: #3b424d; color: #cbd5e1; }
+  pre { background: #0d1117; border-color: #30363d; }
+  code { background: #21262d; color: #e6edf3; }
+  blockquote { background: #1b222c; border-left-color: #60a5fa; color: #cbd5e1; }
+  hr { border-top-color: #30363d; }
+  hr.pagebreak { border-top-color: #3b424d; }
+  .link { color: #60a5fa; }
+  .warn { background: #2b2110; border-color: #854d0e; color: #fde68a; }
 }
 "#;
 

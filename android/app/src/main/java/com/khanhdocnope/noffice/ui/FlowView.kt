@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import com.khanhdocnope.noffice.core.NativeBridge
@@ -53,6 +54,7 @@ fun FlowView(handle: Long) {
         }
     }
 
+    val darkTheme = isSystemInDarkTheme()
     val currentHtml = html
     when {
         failed -> Box(
@@ -71,7 +73,7 @@ fun FlowView(handle: Long) {
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
                 val webView = WebView(ctx)
-                configureWebView(webView, handle, currentHtml)
+                configureWebView(webView, handle, currentHtml, darkTheme)
                 webView
             },
             onRelease = { view -> runCatching { view.destroy() } },
@@ -80,8 +82,8 @@ fun FlowView(handle: Long) {
 }
 
 @SuppressLint("SetJavaScriptEnabled")
-private fun configureWebView(webView: WebView, handle: Long, html: String) {
-    webView.setBackgroundColor(0xFFFFFFFF.toInt())
+private fun configureWebView(webView: WebView, handle: Long, html: String, darkTheme: Boolean) {
+    webView.setBackgroundColor((if (darkTheme) 0xFF0E1116 else 0xFFF1F4F8).toInt())
     val s = webView.settings
     s.javaScriptEnabled = false
     s.allowFileAccess = false

@@ -39,25 +39,19 @@ pub struct FormatRegistry {
 
 impl FormatRegistry {
     pub fn with_defaults() -> Self {
+        let mut handlers: Vec<Box<dyn FormatHandler>> = Vec::new();
         #[cfg(feature = "format-pdf")]
+        handlers.push(Box::new(office_pdf::PdfHandler::new()));
+        #[cfg(feature = "format-docx")]
+        handlers.push(Box::new(office_docx::DocxHandler));
+        #[cfg(feature = "format-sheet")]
         {
-            Self {
-                handlers: vec![
-                    Box::new(office_pdf::PdfHandler::new()),
-                    Box::new(office_txt::MarkdownHandler),
-                    Box::new(office_txt::TxtHandler),
-                ],
-            }
+            handlers.push(Box::new(office_xlsx::XlsxHandler));
+            handlers.push(Box::new(office_xlsx::CsvHandler));
         }
-        #[cfg(not(feature = "format-pdf"))]
-        {
-            Self {
-                handlers: vec![
-                    Box::new(office_txt::MarkdownHandler),
-                    Box::new(office_txt::TxtHandler),
-                ],
-            }
-        }
+        handlers.push(Box::new(office_txt::MarkdownHandler));
+        handlers.push(Box::new(office_txt::TxtHandler));
+        Self { handlers }
     }
 
     pub fn handler_ids(&self) -> Vec<&'static str> {
@@ -483,6 +477,15 @@ mod tests {
         let ids = engine.handler_ids();
         assert!(ids.contains(&"txt"));
         assert!(ids.contains(&"markdown"));
+        #[cfg(feature = "format-pdf")]
+        assert!(ids.contains(&"pdf"));
+        #[cfg(feature = "format-docx")]
+        assert!(ids.contains(&"docx"));
+        #[cfg(feature = "format-sheet")]
+        {
+            assert!(ids.contains(&"xlsx"));
+            assert!(ids.contains(&"csv"));
+        }
     }
 
     struct FakePdfDoc {
@@ -602,5 +605,74 @@ mod tests {
             .unwrap_err();
         assert!(matches!(err, OfficeError::Corrupted { .. }), "{err:?}");
         let _ = std::fs::remove_file(path);
+    }
+
+    #[cfg(feature = "format-sheet")]
+    #[test]
+    fn opens_csv_as_sheet_and_returns_viewport() {
+        let path = temp_file("sample.csv", "Tên;Giá\nBàn;120000\nGhế;0,5\n".as_bytes());
+        let engine = Engine::default();
+        let (handle, info) = engine.open(path.to_str().unwrap(), "sample.csv").unwrap();
+        assert_eq!(info.kind, "sheet");
+        assert_eq!(info.format, "csv");
+        assert_eq!(info.sheets.len(), 1);
+        assert_eq!(info.sheets[0].rows, 3);
+        assert_eq!(info.sheets[0].cols, 2);
+        let vp = engine.viewport(handle, 0, 0, 10, 0, 10).unwrap();
+        assert_eq!(vp.total_rows, 3);
+        assert_eq!(vp.total_cols, 2);
+        let c00 = vp.cells.iter().find(|c| c.r == 0 && c.c == 0).unwrap();
+        assert_eq!(c00.text, "Tên");
+        let c11 = vp.cells.iter().find(|c| c.r == 1 && c.c == 1).unwrap();
+        assert_eq!(c11.text, "120000");
+        // Sheet không render trang bitmap.
+        assert!(matches!(
+            engine.render_page(handle, 0, 100, 0),
+            Err(OfficeError::Unsupported { .. })
+        ));
+        engine.close(handle);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[cfg(feature = "format-sheet")]
+    #[test]
+    fn opens_xlsx_fixture_with_styles_and_merges() {
+        let data = include_bytes!("../../../tests/fixtures/xlsx/formatting.xlsx");
+        let path = temp_file("formatting.xlsx", data);
+        let engine = Engine::default();
+        let (handle, info) = engine
+            .open(path.to_str().unwrap(), "formatting.xlsx")
+            .unwrap();
+        assert_eq!(info.kind, "sheet");
+        assert_eq!(info.format, "xlsx");
+        assert!(!info.sheets.is_empty());
+        assert_eq!(info.sheets[0].rows, 6);
+        let vp = engine.viewport(handle, 0, 0, 10, 0, 10).unwrap();
+        let title = vp.cells.iter().find(|c| c.r == 0 && c.c == 0).unwrap();
+        assert_eq!(title.text, "Báo cáo bán hàng");
+        assert!(title.bold);
+        assert_eq!(title.cs, 3);
+        assert_eq!(title.ha, "center");
+        let num = vp.cells.iter().find(|c| c.r == 2 && c.c == 1).unwrap();
+        assert_eq!(num.text, "120,000₫");
+        engine.close(handle);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[cfg(feature = "format-sheet")]
+    #[test]
+    fn encrypted_or_corrupted_xlsx_reports_error() {
+        let path = temp_file(
+            "enc.xlsx",
+            &[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1],
+        );
+        let engine = Engine::default();
+        let err = engine.open(path.to_str().unwrap(), "enc.xlsx").unwrap_err();
+        assert!(matches!(err, OfficeError::Encrypted), "{err:?}");
+        let _ = std::fs::remove_file(path);
+        let bad = temp_file("bad.xlsx", b"not a zip at all");
+        let err = engine.open(bad.to_str().unwrap(), "bad.xlsx").unwrap_err();
+        assert!(matches!(err, OfficeError::Corrupted { .. }), "{err:?}");
+        let _ = std::fs::remove_file(bad);
     }
 }

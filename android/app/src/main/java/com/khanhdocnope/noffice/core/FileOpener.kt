@@ -6,9 +6,16 @@ import android.provider.OpenableColumns
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.security.MessageDigest
 
 sealed interface CopyOutcome {
-    data class Ok(val path: String, val displayName: String) : CopyOutcome
+    data class Ok(
+        val path: String,
+        val displayName: String,
+        val sizeBytes: Long,
+        val sha256: String,
+    ) : CopyOutcome
+
     data class Error(val kind: String, val message: String) : CopyOutcome
 }
 
@@ -22,27 +29,65 @@ sealed interface OpenFlowOutcome {
     data class Failed(val kind: String, val detail: String) : OpenFlowOutcome
 }
 
-/** Sao chép tối đa 320 MB — thấp hơn giới hạn 300 MiB của lõi một chút để lõi báo lỗi rõ ràng. */
-private const val MAX_COPY_BYTES = 320L * 1024 * 1024
+/** Trùng với `max_file_bytes` của lõi Rust (300 MiB). */
+private const val MAX_COPY_BYTES = 300L * 1024 * 1024
 
 /**
- * Mở tệp từ URI (SAF / "Mở bằng" / chia sẻ): sao chép vào cacheDir nội bộ rồi
- * chuyển đường dẫn cho lõi Rust. Blocking — gọi trên Dispatchers.IO.
+ * Mở tệp từ URI (SAF / "Mở bằng" / chia sẻ): sao chép vào vùng đệm nội bộ
+ * mở bằng lõi Rust, và chỉ lưu bản sao bền vững vào `filesDir/library/`
+ * đối với tệp nhỏ hơn 15 MB (kèm băm SHA-256 chống trùng lặp).
+ * Blocking — gọi trên Dispatchers.IO.
  */
 fun openFromUri(context: Context, uri: Uri): OpenFlowOutcome {
     val copied = copyUriToCache(context, uri)
-    val path = when (copied) {
-        is CopyOutcome.Ok -> copied.path
+    val ok = when (copied) {
+        is CopyOutcome.Ok -> copied
         is CopyOutcome.Error -> return OpenFlowOutcome.Failed(copied.kind, copied.message)
     }
-    val displayName = if (copied is CopyOutcome.Ok) copied.displayName else "document"
-    return when (val result = OfficeEngine.open(path, displayName)) {
-        is OpenOutcome.Success -> OpenFlowOutcome.Ready(result.handle, result.info, displayName)
+    return when (val result = OfficeEngine.open(ok.path, ok.displayName)) {
+        is OpenOutcome.Success -> {
+            if (ok.sizeBytes < RecentStore.MAX_SAVE_BYTES) {
+                runCatching {
+                    RecentStore.upsertFromTempFile(
+                        context = context,
+                        tempFile = File(ok.path),
+                        displayName = ok.displayName,
+                        format = result.info.format,
+                        kind = result.info.kind,
+                        sizeBytes = ok.sizeBytes,
+                        sha256 = ok.sha256,
+                    )
+                }
+            } else {
+                // Tệp >= 15 MB không lưu vào lịch sử; dọn bản tạm sau khi Rust đã nạp xong.
+                runCatching { File(ok.path).delete() }
+            }
+            OpenFlowOutcome.Ready(result.handle, result.info, ok.displayName)
+        }
         is OpenOutcome.Failure -> {
-            // Xóa bản sao nếu lõi từ chối tệp để không giữ dữ liệu thừa.
-            runCatching { File(path).delete() }
+            // Xóa bản sao tạm nếu lõi từ chối tệp để không giữ dữ liệu lỗi.
+            runCatching { File(ok.path).delete() }
             OpenFlowOutcome.Failed(result.kind, result.message)
         }
+    }
+}
+
+/**
+ * Mở lại một tệp đã lưu bản sao trong `filesDir/library/`.
+ * Blocking — gọi trên Dispatchers.IO.
+ */
+fun openFromRecent(context: Context, item: RecentFile): OpenFlowOutcome {
+    val file = RecentStore.fileFor(context, item)
+    if (!file.isFile) {
+        RecentStore.remove(context, item.id)
+        return OpenFlowOutcome.Failed("io", "Bản sao nội bộ của tệp này không còn tồn tại.")
+    }
+    return when (val result = OfficeEngine.open(file.absolutePath, item.displayName)) {
+        is OpenOutcome.Success -> {
+            RecentStore.touch(context, item.id)
+            OpenFlowOutcome.Ready(result.handle, result.info, item.displayName)
+        }
+        is OpenOutcome.Failure -> OpenFlowOutcome.Failed(result.kind, result.message)
     }
 }
 
@@ -53,16 +98,17 @@ fun copyUriToCache(context: Context, uri: Uri): CopyOutcome {
     if (!dir.exists() && !dir.mkdirs()) {
         return CopyOutcome.Error("io", "Không tạo được thư mục tạm nội bộ.")
     }
-    // Chỉ giữ một bản sao tại một thời điểm để cache không tích tụ.
+    // Chỉ giữ một bản sao tạm tại một thời điểm; bản lưu lâu dài nằm ở filesDir/library.
     dir.listFiles()?.forEach { old -> runCatching { old.delete() } }
     val target = File(dir, "current")
+    val digest = MessageDigest.getInstance("SHA-256")
     return try {
         val input = resolver.openInputStream(uri)
             ?: return CopyOutcome.Error("io", "Không mở được tệp đã chọn.")
+        var total = 0L
         input.use { src ->
             FileOutputStream(target).use { dst ->
                 val buf = ByteArray(256 * 1024)
-                var total = 0L
                 while (true) {
                     val n = src.read(buf)
                     if (n < 0) break
@@ -71,14 +117,22 @@ fun copyUriToCache(context: Context, uri: Uri): CopyOutcome {
                         runCatching { target.delete() }
                         return CopyOutcome.Error(
                             "limit",
-                            "Tệp vượt quá 320 MB nên Noffice không mở để bảo vệ thiết bị.",
+                            "Tệp vượt quá 300 MB nên Noffice không mở để bảo vệ thiết bị.",
                         )
+                    }
+                    if (total < RecentStore.MAX_SAVE_BYTES) {
+                        digest.update(buf, 0, n)
                     }
                     dst.write(buf, 0, n)
                 }
             }
         }
-        CopyOutcome.Ok(target.absolutePath, displayName)
+        val sha256 = if (total < RecentStore.MAX_SAVE_BYTES) {
+            digest.digest().joinToString("") { b -> "%02x".format(b) }
+        } else {
+            ""
+        }
+        CopyOutcome.Ok(target.absolutePath, displayName, total, sha256)
     } catch (_: SecurityException) {
         runCatching { target.delete() }
         CopyOutcome.Error("io", "Không có quyền đọc tệp đã chọn.")
@@ -88,7 +142,7 @@ fun copyUriToCache(context: Context, uri: Uri): CopyOutcome {
     }
 }
 
-/** Xóa bản sao tệp trong cache nội bộ khi đóng tài liệu. */
+/** Chỉ xóa vùng đệm tạm (cacheDir/open), giữ nguyên thư viện lịch sử trong filesDir/library. */
 fun clearOpenCache(context: Context) {
     val dir = File(context.cacheDir, "open")
     dir.listFiles()?.forEach { old -> runCatching { old.delete() } }

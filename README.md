@@ -5,7 +5,7 @@
 
 Ứng dụng Android **chỉ xem** tệp Word (`.docx`), PDF, bảng tính (`.xlsx`, `.csv`) và PowerPoint (`.pptx`). Lõi xử lý viết bằng **Rust**, giao diện mỏng bằng Kotlin/Jetpack Compose. Hoàn toàn ngoại tuyến, không xin quyền ghi, không thu thập dữ liệu.
 
-> **Trạng thái (2026-12-26, Giai đoạn 2):** app Compose mở được **TXT/Markdown** và **PDF** (`office-pdf` + hayro, `PdfView` cuộn/zoom/nhảy trang, 27 ảnh golden trên CI); XLSX/CSV, DOCX, PPTX đang được làm tuần tự (xem [`doc/06-lo-trinh.md`](doc/06-lo-trinh.md)). CI build APK debug và đăng lên Artifacts. Goal hoàn thiện: [`doc/09-goal.md`](doc/09-goal.md).
+> **Trạng thái (2026-12-26, Giai đoạn 2):** app Compose mở được **TXT/Markdown** và **PDF** (`office-pdf` + hayro, `PdfView` cuộn/zoom/nhảy trang, 27 ảnh golden trên CI); XLSX/CSV đã có bộ đọc và lưới xem (chưa kiểm tra trên thiết bị); DOCX, PPTX chưa làm (xem [`doc/06-lo-trinh.md`](doc/06-lo-trinh.md)). CI build APK debug và đăng lên Artifacts. Goal hoàn thiện: [`doc/09-goal.md`](doc/09-goal.md).
 
 ## Tài liệu
 
@@ -39,7 +39,7 @@ Công cụ desktop để kiểm tra nhanh: `cargo run -p office-cli -- info|html
 - `crates/office-ffi`: cầu nối JNI (`liboffice_ffi.so`); `crates/office-cli`: công cụ desktop.
 - `android/`: app Kotlin + Jetpack Compose (không quyền `INTERNET`, WebView chỉ đọc cho Flow).
 
-Giới hạn đã biết ở GĐ 2: TXT chỉ UTF-8/UTF-16 có BOM; PDF mã hóa báo lỗi (không nhập mật khẩu); PDF dùng font chuẩn không nhúng chỉ hỗ trợ WinAnsi (thiếu `đ/ơ/ư` và dấu chồng); chưa hỗ trợ Office; UI chưa có "mở gần đây"; kiểm thử trên thiết bị thật chưa thực hiện.
+Giới hạn đã biết ở GĐ 2: TXT chỉ UTF-8/UTF-16 có BOM; PDF mã hóa báo lỗi (không nhập mật khẩu); PDF dùng font chuẩn không nhúng chỉ hỗ trợ WinAnsi (thiếu `đ/ơ/ư` và dấu chồng); chưa hỗ trợ DOCX, PPTX; UI chưa có "mở gần đây"; kiểm thử trên thiết bị thật chưa thực hiện.
 
 ## Giấy phép
 

@@ -4,11 +4,15 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -29,7 +33,10 @@ import androidx.compose.ui.unit.dp
 import com.khanhdocnope.noffice.core.DocumentInfo
 import com.khanhdocnope.noffice.core.NativeBridge
 import com.khanhdocnope.noffice.core.OpenFlowOutcome
+import com.khanhdocnope.noffice.core.RecentFile
+import com.khanhdocnope.noffice.core.RecentStore
 import com.khanhdocnope.noffice.core.clearOpenCache
+import com.khanhdocnope.noffice.core.openFromRecent
 import com.khanhdocnope.noffice.core.openFromUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -53,8 +60,13 @@ fun NofficeApp(incomingUris: Flow<Uri>) {
     val scope = rememberCoroutineScope()
     var state by remember { mutableStateOf<AppState>(AppState.Home) }
     var busy by remember { mutableStateOf(false) }
+    var recentFiles by remember { mutableStateOf<List<RecentFile>>(emptyList()) }
     val latestState by rememberUpdatedState(state)
     val latestBusy by rememberUpdatedState(busy)
+
+    suspend fun refreshRecents() {
+        recentFiles = withContext(Dispatchers.IO) { RecentStore.list(context) }
+    }
 
     fun closeReady() {
         (latestState as? AppState.Ready)?.let { ready ->
@@ -78,8 +90,46 @@ fun NofficeApp(incomingUris: Flow<Uri>) {
                 )
                 is OpenFlowOutcome.Failed -> AppState.Error(outcome.kind, outcome.detail)
             }
+            refreshRecents()
             busy = false
         }
+    }
+
+    fun openRecent(item: RecentFile) {
+        if (latestBusy) return
+        busy = true
+        closeReady()
+        state = AppState.Loading
+        scope.launch {
+            val outcome = withContext(Dispatchers.IO) { openFromRecent(context, item) }
+            state = when (outcome) {
+                is OpenFlowOutcome.Ready -> AppState.Ready(
+                    handle = outcome.handle,
+                    info = outcome.info,
+                    displayName = outcome.displayName,
+                )
+                is OpenFlowOutcome.Failed -> AppState.Error(outcome.kind, outcome.detail)
+            }
+            refreshRecents()
+            busy = false
+        }
+    }
+
+    fun removeRecent(item: RecentFile) {
+        scope.launch {
+            recentFiles = withContext(Dispatchers.IO) { RecentStore.remove(context, item.id) }
+        }
+    }
+
+    fun clearAllRecents() {
+        scope.launch {
+            withContext(Dispatchers.IO) { RecentStore.clearAll(context) }
+            recentFiles = emptyList()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        refreshRecents()
     }
 
     LaunchedEffect(incomingUris) {
@@ -95,6 +145,7 @@ fun NofficeApp(incomingUris: Flow<Uri>) {
     fun goHome() {
         closeReady()
         state = AppState.Home
+        scope.launch { refreshRecents() }
     }
 
     DisposableEffect(Unit) {
@@ -106,20 +157,50 @@ fun NofficeApp(incomingUris: Flow<Uri>) {
         }
     }
 
+    val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background,
+        color = colors.background,
     ) {
         when (val s = state) {
-            AppState.Home -> HomeScreen(onOpenFile = { picker.launch(arrayOf("*/*")) })
+            AppState.Home -> HomeScreen(
+                recentFiles = recentFiles,
+                onOpenFile = { picker.launch(arrayOf("*/*")) },
+                onOpenRecent = { item -> openRecent(item) },
+                onRemoveRecent = { item -> removeRecent(item) },
+                onClearAllRecents = { clearAllRecents() },
+            )
             AppState.Loading -> Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator()
-                    Spacer(Modifier.height(16.dp))
-                    Text("Đang mở tài liệu…")
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = colors.surface,
+                    border = BorderStroke(0.5.dp, colors.outlineVariant),
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(horizontal = 32.dp, vertical = 28.dp),
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(34.dp),
+                            strokeWidth = 3.dp,
+                            color = colors.primary,
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        Text(
+                            text = "Đang mở tài liệu…",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.onSurface,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Tệp lớn có thể mất vài giây",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant,
+                        )
+                    }
                 }
             }
             is AppState.Error -> ErrorScreen(kind = s.kind, detail = s.detail, onBack = { goHome() })

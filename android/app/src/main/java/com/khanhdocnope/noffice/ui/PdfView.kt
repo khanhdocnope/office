@@ -99,7 +99,7 @@ private fun PdfViewContent(handle: Long, pages: List<PageInfo>) {
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .background(Color(0xFF2B2B2B))
+                .background(Color(0xFF1C1C1E))
                 .onSizeChanged { containerWidthPx = it.width }
                 .pointerInput(Unit) {
                     // Chỉ bắt cử chỉ khi có từ hai ngón trở lên để không chặn cuộn dọc.
@@ -279,7 +279,7 @@ private fun PdfPageItem(
                     modifier = Modifier.padding(16.dp),
                 )
                 TextButton(onClick = { retry += 1 }) {
-                    Text("Thử lại", color = Color(0xFF8AB4F8))
+                    Text("Thử lại", color = Color(0xFF0A84FF))
                 }
             }
         }

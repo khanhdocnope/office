@@ -7,7 +7,7 @@
 - Repo là dự án **Noffice**: app Android **chỉ xem** tệp Word, PDF, bảng tính, PowerPoint. Lõi viết bằng **Rust**, giao diện mỏng bằng Kotlin/Compose.
 - Tên hiển thị: **Noffice**. Package dự kiến: `com.khanhdocnope.noffice`. Giấy phép dự án: **MIT** (xem [`LICENSE`](LICENSE)).
 - Kho mã: `origin` = <https://github.com/khanhdocnope/office> (nhánh chính `main`).
-- Trạng thái: repo **chỉ chứa tài liệu thiết kế** trong `doc/` và cấu hình CI; chưa có mã nguồn, chưa có build.
+- Trạng thái: đã có mã nguồn Rust (`crates/`) và Android (`android/`); xem `doc/09-goal.md` mục 9.6.
 - Mục lục tài liệu: [`doc/README.md`](doc/README.md). Đích cần đạt tới: [`doc/09-goal.md`](doc/09-goal.md).
 
 ## 2. Quy tắc cứng — máy chạy là điện thoại, KHÔNG build
