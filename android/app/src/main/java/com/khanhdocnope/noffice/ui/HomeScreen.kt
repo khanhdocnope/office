@@ -494,7 +494,7 @@ private fun SearchIcon(tint: Color) {
             start = Offset(w * 0.66f, h * 0.66f),
             end = Offset(w * 0.88f, h * 0.88f),
             strokeWidth = stroke,
-            strokeCap = StrokeCap.Round,
+            cap = StrokeCap.Round,
         )
     }
 }
