@@ -160,10 +160,32 @@ jobs:
           cargo ndk -t arm64-v8a -t x86_64 \
             -o android/app/src/main/jniLibs \
             build --release -p office-ffi
+      - name: Khôi phục khóa ký ổn định (nếu repo đã cấu hình secret)
+        if: steps.detect.outputs.android == 'true'
+        env:
+          NOFFICE_KEYSTORE_BASE64: ${{ secrets.NOFFICE_KEYSTORE_BASE64 }}
+          NOFFICE_KEYSTORE_PASSWORD: ${{ secrets.NOFFICE_KEYSTORE_PASSWORD }}
+          NOFFICE_KEY_ALIAS: ${{ secrets.NOFFICE_KEY_ALIAS }}
+          NOFFICE_KEY_PASSWORD: ${{ secrets.NOFFICE_KEY_PASSWORD }}
+        run: |
+          if [ -z "${NOFFICE_KEYSTORE_BASE64:-}" ]; then
+            echo "Chưa cấu hình secret khóa ký — APK dùng khóa debug tạm của CI (cài bản mới sẽ phải gỡ bản cũ cho tới khi cấu hình secret, xem ADR-012)."
+            exit 0
+          fi
+          KEYSTORE_PATH="$RUNNER_TEMP/noffice-stable.keystore"
+          printf '%s' "$NOFFICE_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
+          {
+            echo "storeFile=$KEYSTORE_PATH"
+            echo "storePassword=$NOFFICE_KEYSTORE_PASSWORD"
+            echo "keyAlias=$NOFFICE_KEY_ALIAS"
+            echo "keyPassword=$NOFFICE_KEY_PASSWORD"
+            echo "storeType=PKCS12"
+          } > android/keystore.properties
+          echo "Đã khôi phục khóa ký ổn định từ secret của repo."
       - name: Build APK debug
         if: steps.detect.outputs.android == 'true'
         working-directory: android
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: gradle assembleDebug --no-daemon --stacktrace -PappVersionCode=${{ github.run_number }} -PappVersionName=0.1.${{ github.run_number }}
       - name: Kiểm tra APK không xin quyền INTERNET
         if: steps.detect.outputs.android == 'true'
         run: |

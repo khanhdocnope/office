@@ -1,10 +1,25 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+// Khóa ký ổn định (nếu có android/keystore.properties, xem ADR-012): giúp cài
+// bản mới đè lên bản cũ mà giữ nguyên dữ liệu trong app. CI khôi phục file này
+// từ GitHub Secrets; không có secret thì giữ hành vi khóa debug mặc định.
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+val keystoreProperties = Properties()
+val hasStableSigningKey = keystorePropertiesFile.isFile()
+if (hasStableSigningKey) {
+    keystoreProperties.load(keystorePropertiesFile.inputStream())
+}
+// CI truyền -PappVersionCode/-PappVersionName (run_number) để mỗi bản build có
+// versionCode tăng dần; build cục bộ không truyền thì dùng mặc định bên dưới.
+val propVersionCode = (project.findProperty("appVersionCode") as? String)?.toIntOrNull()
+val propVersionName = project.findProperty("appVersionName") as? String
 
 android {
     namespace = "com.khanhdocnope.noffice"
@@ -14,12 +29,32 @@ android {
         applicationId = "com.khanhdocnope.noffice"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = propVersionCode ?: 1
+        versionName = propVersionName ?: "0.1.0"
+    }
+
+    signingConfigs {
+        if (hasStableSigningKey) {
+            create("stable") {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                keystoreProperties.getProperty("storeType")?.let { storeType = it }
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            if (hasStableSigningKey) {
+                signingConfig = signingConfigs.getByName("stable")
+            }
+        }
         release {
+            if (hasStableSigningKey) {
+                signingConfig = signingConfigs.getByName("stable")
+            }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

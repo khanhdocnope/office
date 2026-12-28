@@ -72,6 +72,11 @@ Mỗi quyết định ghi theo mẫu: bối cảnh → quyết định → hệ 
   - Thêm `PdfView` (Kotlin/Compose): `LazyColumn` tải trang lười, zoom hai ngón + nhấp đúp (bộ nhớ đệm 64 MiB phía Kotlin), chỉ báo trang, nhảy trang; mỗi trang lỗi hiện thông báo + nút thử lại, không làm hỏng các trang khác.
 - **Hệ quả**: Đổi engine PDF chỉ cần cài `PdfEngine` mới và đổi cờ/`with_engine`, không sửa core/UI. Nếu sau này gặp PDF mà `Pdf` không an toàn khi chia sẻ đa luồng hoặc cần reset cache nội bộ, có thể chuyển sang luồng worker riêng mà không đổi trait. Giới hạn đã biết: Noffice không nhập mật khẩu nên PDF mã hóa báo `encrypted`; PDF dùng font chuẩn không nhúng chỉ hỗ trợ ký tự WinAnsi (chưa đủ `đ/ơ/ư` và dấu chồng — sẽ xử lý bằng font thay thế đóng gói khi hoàn thiện tiếng Việt PDF).
 
+### ADR-012 — Ký APK bằng khóa ổn định từ secret và versionCode tăng theo run_number để cập nhật đè giữ dữ liệu (2026-12-28)
+- **Bối cảnh**: trước đây `versionCode = 1` cố định và APK debug trên CI được ký bằng khóa debug tạm khác nhau mỗi runner, nên Android từ chối cài đè bản mới; người dùng phải gỡ app cũ (mất `filesDir`: bản sao tệp gần đây, index và tùy chọn) rồi mới cài lại.
+- **Quyết định**: giữ nguyên `applicationId`; CI truyền `-PappVersionCode=${{ github.run_number }}` và `-PappVersionName=0.1.${{ github.run_number }}`. Khóa ký ổn định nằm trong secret của repo (`NOFFICE_KEYSTORE_BASE64` chứa keystore PKCS12, `NOFFICE_KEYSTORE_PASSWORD`, `NOFFICE_KEY_ALIAS`, `NOFFICE_KEY_PASSWORD`); job Android giải mã ra `$RUNNER_TEMP` và ghi `android/keystore.properties` (`storeType=PKCS12`) để Gradle ký cả bản debug lẫn release. Chưa cấu hình secret thì giữ khóa debug mặc định. `keystore.properties`, `*.keystore`, `*.jks` nằm trong `.gitignore`, không bao giờ commit.
+- **Hệ quả**: cùng package + cùng khóa ký + `versionCode` tăng dần thì cài APK mới đè trực tiếp và giữ nguyên dữ liệu trong app. Lần chuyển sang khóa ổn định đầu tiên vẫn phải gỡ cài cũ một lần vì chữ ký khác khóa tạm trước đây (Android bắt buộc). Mất cả keystore lẫn secret thì phải gỡ cài lại từ bản ký bằng khóa mới.
+
 ## 8.2 Rủi ro và biện pháp
 
 | # | Rủi ro | Khả năng | Ảnh hưởng | Biện pháp |

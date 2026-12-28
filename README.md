@@ -29,6 +29,10 @@ gradle -p android assembleDebug
 
 Công cụ desktop để kiểm tra nhanh: `cargo run -p office-cli -- info|html|render|viewport <tệp> …`.
 
+### Cập nhật APK trên điện thoại
+
+Mỗi lần CI chạy, `versionCode` tự tăng theo số thứ tự run và APK được ký bằng khóa ổn định lưu trong secret của repo (xem ADR-012), nên tải APK mới rồi bấm cài đặt sẽ cập nhật đè lên bản cũ và giữ nguyên dữ liệu trong app như file đã mở gần đây. Riêng lần chuyển sang khóa ký ổn định đầu tiên, Android bắt buộc gỡ bản cài bằng khóa tạm trước đó một lần.
+
 ## Cấu trúc nhanh
 
 - `crates/office-ir`: Document IR (`Flow`, `Paged`, `Sheet`, `PdfRef`) có `schema_version`.

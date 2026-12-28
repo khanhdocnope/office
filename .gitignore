@@ -10,6 +10,10 @@ Cargo.lock.bak
 /android/app/build/
 /android/local.properties
 /android/.cxx/
+# Khóa ký APK ổn định (secret trên CI, xem ADR-012) — TUYỆT ĐỐI không commit.
+/android/keystore.properties
+*.keystore
+*.jks
 *.iml
 .idea/
 .kotlin/
