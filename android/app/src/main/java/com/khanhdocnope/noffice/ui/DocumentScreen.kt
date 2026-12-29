@@ -105,7 +105,7 @@ fun DocumentScreen(state: AppState.Ready, onBack: () -> Unit) {
                 "flow" -> FlowView(handle = state.handle)
                 "pdf" -> PdfView(handle = state.handle, pages = state.info.pages)
                 "sheet" -> SheetView(handle = state.handle, sheets = state.info.sheets)
-                "paged" -> PlaceholderView("Định dạng PowerPoint hiện chưa cần hỗ trợ.")
+                "paged" -> PlaceholderView("Định dạng PowerPoint hiện chưa được hỗ trợ.")
                 else -> PlaceholderView("Loại tài liệu chưa được hỗ trợ: ${state.info.kind}")
             }
         }

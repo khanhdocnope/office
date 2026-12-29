@@ -18,7 +18,7 @@
 Chỉ build trên **GitHub Actions** (`.github/workflows/ci.yml`) hoặc máy phát triển được phép; **không** build trên điện thoại đang dùng (xem `AGENTS.md`).
 
 - Job `rust`: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`.
-- Job `android`: cài JDK 17, Android SDK 35, NDK 27.2.12479018, Gradle 8.10.2 (không commit wrapper jar), dựng `.so` cho `arm64-v8a` + `x86_64` bằng `cargo-ndk`, rồi `gradle assembleDebug`; kiểm tra APK không có quyền `INTERNET`; đăng APK debug ở mục **Artifacts** (`noffice-debug-apk`).
+- Job `android`: cài JDK 17, Android SDK 35, NDK 27.2.12479018, Gradle 8.10.2 (không commit wrapper jar), dựng `.so` cho `arm64-v8a` + `x86_64` bằng `cargo-ndk`, rồi build `assembleRelease` khi repo đã cấu hình khóa ký ổn định (ngược lại `assembleDebug`); kiểm tra APK không có quyền `INTERNET`; đăng APK ở mục **Artifacts** (`noffice-apk`).
 
 Lệnh build thủ công trên máy phát triển (không chạy trên điện thoại):
 

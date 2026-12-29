@@ -96,7 +96,7 @@ jobs:
           retention-days: 14
 
   android:
-    name: Android APK debug
+    name: Android APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -161,6 +161,7 @@ jobs:
             -o android/app/src/main/jniLibs \
             build --release -p office-ffi
       - name: Khôi phục khóa ký ổn định (nếu repo đã cấu hình secret)
+        id: signing
         if: steps.detect.outputs.android == 'true'
         env:
           NOFFICE_KEYSTORE_BASE64: ${{ secrets.NOFFICE_KEYSTORE_BASE64 }}
@@ -170,6 +171,7 @@ jobs:
         run: |
           if [ -z "${NOFFICE_KEYSTORE_BASE64:-}" ]; then
             echo "Chưa cấu hình secret khóa ký — APK dùng khóa debug tạm của CI (cài bản mới sẽ phải gỡ bản cũ cho tới khi cấu hình secret, xem ADR-012)."
+            echo "has_stable_key=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           KEYSTORE_PATH="$RUNNER_TEMP/noffice-stable.keystore"
@@ -182,14 +184,19 @@ jobs:
             echo "storeType=PKCS12"
           } > android/keystore.properties
           echo "Đã khôi phục khóa ký ổn định từ secret của repo."
-      - name: Build APK debug
-        if: steps.detect.outputs.android == 'true'
+          echo "has_stable_key=true" >> "$GITHUB_OUTPUT"
+      - name: Build APK release (khóa ký ổn định)
+        if: steps.detect.outputs.android == 'true' && steps.signing.outputs.has_stable_key == 'true'
+        working-directory: android
+        run: gradle assembleRelease --no-daemon --stacktrace -PappVersionCode=${{ github.run_number }} -PappVersionName=0.1.${{ github.run_number }}
+      - name: Build APK debug (chưa cấu hình khóa ổn định)
+        if: steps.detect.outputs.android == 'true' && steps.signing.outputs.has_stable_key != 'true'
         working-directory: android
         run: gradle assembleDebug --no-daemon --stacktrace -PappVersionCode=${{ github.run_number }} -PappVersionName=0.1.${{ github.run_number }}
       - name: Kiểm tra APK không xin quyền INTERNET
         if: steps.detect.outputs.android == 'true'
         run: |
-          APK=$(ls android/app/build/outputs/apk/debug/*.apk | head -n 1)
+          APK=$(ls android/app/build/outputs/apk/*/*.apk | head -n 1)
           echo "APK: $APK"
           "$ANDROID_HOME/build-tools/${ANDROID_BUILD_TOOLS}/aapt2" dump permissions "$APK" > /tmp/noffice-permissions.txt
           cat /tmp/noffice-permissions.txt
@@ -197,11 +204,11 @@ jobs:
             echo "LỖI: APK xin quyền INTERNET — trái quy tắc ngoại tuyến của Noffice." >&2
             exit 1
           fi
-      - name: Upload APK debug
+      - name: Upload APK
         if: steps.detect.outputs.android == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: noffice-debug-apk
-          path: android/app/build/outputs/apk/debug/*.apk
+          name: noffice-apk
+          path: android/app/build/outputs/apk/*/*.apk
           if-no-files-found: error
           retention-days: 14
