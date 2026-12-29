@@ -3,9 +3,9 @@
 [![CI](https://github.com/khanhdocnope/office/actions/workflows/ci.yml/badge.svg)](https://github.com/khanhdocnope/office/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Ứng dụng Android **chỉ xem** tệp Word (`.docx`), PDF, bảng tính (`.xlsx`, `.csv`) và PowerPoint (`.pptx`). Lõi xử lý viết bằng **Rust**, giao diện mỏng bằng Kotlin/Jetpack Compose. Hoàn toàn ngoại tuyến, không xin quyền ghi, không thu thập dữ liệu.
+Ứng dụng Android **chỉ xem** tệp Word (`.docx`), PDF và bảng tính (`.xlsx`, `.csv`); PowerPoint (`.pptx`) chưa hỗ trợ. Lõi xử lý viết bằng **Rust**, giao diện mỏng bằng Kotlin/Jetpack Compose. Hoàn toàn ngoại tuyến, không xin quyền ghi, không thu thập dữ liệu.
 
-> **Trạng thái (2026-12-26, Giai đoạn 2):** app Compose mở được **TXT/Markdown** và **PDF** (`office-pdf` + hayro, `PdfView` cuộn/zoom/nhảy trang, 27 ảnh golden trên CI); XLSX/CSV đã có bộ đọc và lưới xem (chưa kiểm tra trên thiết bị); DOCX, PPTX chưa làm (xem [`doc/06-lo-trinh.md`](doc/06-lo-trinh.md)). CI build APK debug và đăng lên Artifacts. Goal hoàn thiện: [`doc/09-goal.md`](doc/09-goal.md).
+> **Trạng thái (2026-12-29):** app Compose mở được **TXT/Markdown**, **PDF** (`office-pdf` + hayro, `PdfView` cuộn/zoom/nhảy trang, 27 ảnh golden trên CI), **XLSX/CSV** (lưới ảo hóa, chép giá trị ô, golden bảng tính trên CI) và **DOCX** (đọc sang Flow rồi HTML/WebView; kèm DOC/RTF/ODT, XLS/XLSB/ODS ở bộ đọc bảng tính). PPTX chưa làm. Đã chạy bước đầu trên máy thật của người dùng; mở tài liệu còn chậm nên đã thêm phản hồi tiến độ theo giai đoạn khi chép/đọc tệp. CI build APK và đăng lên Artifacts. Goal hoàn thiện: [`doc/09-goal.md`](doc/09-goal.md).
 
 ## Tài liệu
 
@@ -43,7 +43,7 @@ Mỗi lần CI chạy, `versionCode` tự tăng theo số thứ tự run và APK
 - `crates/office-ffi`: cầu nối JNI (`liboffice_ffi.so`); `crates/office-cli`: công cụ desktop.
 - `android/`: app Kotlin + Jetpack Compose (không quyền `INTERNET`, WebView chỉ đọc cho Flow).
 
-Giới hạn đã biết ở GĐ 2: TXT chỉ UTF-8/UTF-16 có BOM; PDF mã hóa báo lỗi (không nhập mật khẩu); PDF dùng font chuẩn không nhúng chỉ hỗ trợ WinAnsi (thiếu `đ/ơ/ư` và dấu chồng); chưa hỗ trợ DOCX, PPTX; UI chưa có "mở gần đây"; kiểm thử trên thiết bị thật chưa thực hiện.
+Giới hạn đã biết: TXT chỉ UTF-8/UTF-16 có BOM (chưa CP1258); PDF mã hóa báo lỗi (không nhập mật khẩu); PDF dùng font chuẩn không nhúng chỉ hỗ trợ WinAnsi (thiếu `đ/ơ/ư` và dấu chồng); DOCX đã có bộ đọc nhưng chưa nghiệm thu đủ bộ mẫu trên máy thật; PPTX chưa hỗ trợ; tệp từ 15MB không lưu vào lịch sử gần đây; kiểm thử máy thật mới ở bước đầu và chưa có số đo hiệu năng chính thức.
 
 ## Giấy phép
 

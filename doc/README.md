@@ -1,6 +1,6 @@
 # Noffice — Tài liệu thiết kế
 
-> Trạng thái: **đã có mã nguồn** PDF, XLSX/CSV, TXT/Markdown (2026-12-27); DOCX, PPTX chưa làm. Mọi thay đổi thiết kế ghi vào đây trước khi viết code.
+> Trạng thái: **đã có mã nguồn** PDF, XLSX/CSV, DOCX (kèm DOC/RTF/ODT), TXT/Markdown (2026-12-29); PPTX chưa làm. Đã chạy bước đầu trên máy thật; DOCX/XLSX chưa nghiệm thu đủ mẫu. Mọi thay đổi thiết kế ghi vào đây trước khi viết code.
 > Tên app: **Noffice** · Package dự kiến: `com.khanhdocnope.noffice` · Giấy phép: **MIT** · Kho mã: <https://github.com/khanhdocnope/office> · Build trên GitHub Actions (`.github/workflows/ci.yml`).
 
 Noffice là app Android **chỉ xem** tệp Word, PDF, bảng tính, PowerPoint. Lõi xử lý viết hoàn toàn bằng **Rust** (đọc, dựng mô hình tài liệu, render); giao diện là lớp Kotlin/Jetpack Compose mỏng. Mục tiêu: mở tệp nhanh, hiển thị trung thực ở mức chấp nhận được, không mạng, không quyền ghi, và có sẵn các điểm mở rộng rõ ràng để sau này nâng cấp mà không phải viết lại. Đích hoàn thiện của app: [`09-goal.md`](09-goal.md).
