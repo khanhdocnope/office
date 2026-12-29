@@ -64,6 +64,7 @@ fun NofficeApp(
     val scope = rememberCoroutineScope()
     var state by remember { mutableStateOf<AppState>(AppState.Home) }
     var busy by remember { mutableStateOf(false) }
+    var loadStage by remember { mutableStateOf("Đang mở tài liệu…") }
     var recentFiles by remember { mutableStateOf<List<RecentFile>>(emptyList()) }
     var pendingUri by remember { mutableStateOf<Uri?>(null) }
     var pendingRecent by remember { mutableStateOf<RecentFile?>(null) }
@@ -85,13 +86,16 @@ fun NofficeApp(
     fun openUri(uri: Uri, password: String? = null) {
         if (latestBusy) return
         busy = true
+        loadStage = "Đang mở tài liệu…"
         pendingUri = uri
         pendingRecent = null
         triedPassword = !password.isNullOrEmpty()
         closeReady()
         state = AppState.Loading
         scope.launch {
-            val outcome = withContext(Dispatchers.IO) { openFromUri(context, uri, password) }
+            val outcome = withContext(Dispatchers.IO) {
+                openFromUri(context, uri, password, onStage = { stage -> loadStage = stage })
+            }
             state = when (outcome) {
                 is OpenFlowOutcome.Ready -> {
                     pendingUri = null
@@ -112,13 +116,16 @@ fun NofficeApp(
     fun openRecent(item: RecentFile, password: String? = null) {
         if (latestBusy) return
         busy = true
+        loadStage = "Đang mở “${item.displayName}”…"
         pendingRecent = item
         pendingUri = null
         triedPassword = !password.isNullOrEmpty()
         closeReady()
         state = AppState.Loading
         scope.launch {
-            val outcome = withContext(Dispatchers.IO) { openFromRecent(context, item, password) }
+            val outcome = withContext(Dispatchers.IO) {
+                openFromRecent(context, item, password, onStage = { stage -> loadStage = stage })
+            }
             state = when (outcome) {
                 is OpenFlowOutcome.Ready -> {
                     pendingRecent = null
@@ -193,7 +200,7 @@ fun NofficeApp(
                 onRemoveRecent = { item -> removeRecent(item) },
                 onClearAllRecents = { clearAllRecents() },
             )
-            AppState.Loading -> LoadingView()
+            AppState.Loading -> LoadingView(title = loadStage)
             is AppState.Error -> ErrorScreen(
                 kind = s.kind,
                 detail = s.detail,

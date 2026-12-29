@@ -38,12 +38,18 @@ private const val MAX_COPY_BYTES = 300L * 1024 * 1024
  * đối với tệp nhỏ hơn 15 MB (kèm băm SHA-256 chống trùng lặp).
  * Blocking — gọi trên Dispatchers.IO.
  */
-fun openFromUri(context: Context, uri: Uri, password: String? = null): OpenFlowOutcome {
-    val copied = copyUriToCache(context, uri)
+fun openFromUri(
+    context: Context,
+    uri: Uri,
+    password: String? = null,
+    onStage: ((String) -> Unit)? = null,
+): OpenFlowOutcome {
+    val copied = copyUriToCache(context, uri, onStage)
     val ok = when (copied) {
         is CopyOutcome.Ok -> copied
         is CopyOutcome.Error -> return OpenFlowOutcome.Failed(copied.kind, copied.message)
     }
+    onStage?.invoke("Đang đọc tài liệu…")
     return when (val result = OfficeEngine.open(ok.path, ok.displayName, password)) {
         is OpenOutcome.Success -> {
             if (ok.sizeBytes < RecentStore.MAX_SAVE_BYTES) {
@@ -76,12 +82,18 @@ fun openFromUri(context: Context, uri: Uri, password: String? = null): OpenFlowO
  * Mở lại một tệp đã lưu bản sao trong `filesDir/library/`.
  * Blocking — gọi trên Dispatchers.IO.
  */
-fun openFromRecent(context: Context, item: RecentFile, password: String? = null): OpenFlowOutcome {
+fun openFromRecent(
+    context: Context,
+    item: RecentFile,
+    password: String? = null,
+    onStage: ((String) -> Unit)? = null,
+): OpenFlowOutcome {
     val file = RecentStore.fileFor(context, item)
     if (!file.isFile) {
         RecentStore.remove(context, item.id)
         return OpenFlowOutcome.Failed("io", "Bản sao nội bộ của tệp này không còn tồn tại.")
     }
+    onStage?.invoke("Đang đọc tài liệu…")
     return when (val result = OfficeEngine.open(file.absolutePath, item.displayName, password)) {
         is OpenOutcome.Success -> {
             RecentStore.touch(context, item.id)
@@ -91,9 +103,15 @@ fun openFromRecent(context: Context, item: RecentFile, password: String? = null)
     }
 }
 
-fun copyUriToCache(context: Context, uri: Uri): CopyOutcome {
+fun copyUriToCache(
+    context: Context,
+    uri: Uri,
+    onStage: ((String) -> Unit)? = null,
+): CopyOutcome {
     val resolver = context.contentResolver
     val displayName = queryDisplayName(context, uri)
+    val knownSize = querySize(context, uri)
+    onStage?.invoke("Đang sao chép “$displayName”…")
     val dir = File(context.cacheDir, "open")
     if (!dir.exists() && !dir.mkdirs()) {
         return CopyOutcome.Error("io", "Không tạo được thư mục tạm nội bộ.")
@@ -106,6 +124,7 @@ fun copyUriToCache(context: Context, uri: Uri): CopyOutcome {
         val input = resolver.openInputStream(uri)
             ?: return CopyOutcome.Error("io", "Không mở được tệp đã chọn.")
         var total = 0L
+        var lastProgressAt = 0L
         input.use { src ->
             FileOutputStream(target).use { dst ->
                 val buf = ByteArray(256 * 1024)
@@ -124,6 +143,11 @@ fun copyUriToCache(context: Context, uri: Uri): CopyOutcome {
                         digest.update(buf, 0, n)
                     }
                     dst.write(buf, 0, n)
+                    if (total - lastProgressAt >= 1024L * 1024L) {
+                        lastProgressAt = total
+                        val sizeText = knownSize?.takeIf { it > 0L }?.let { " / ${formatFileSize(it)}" } ?: ""
+                        onStage?.invoke("Đang sao chép “$displayName” — ${formatFileSize(total)}$sizeText")
+                    }
                 }
             }
         }
@@ -168,4 +192,21 @@ private fun queryDisplayName(context: Context, uri: Uri): String {
         .replace(Regex("[\\x00-\\x1f/\\\\]"), "_")
         .take(160)
         .ifBlank { "document" }
+}
+
+private fun querySize(context: Context, uri: Uri): Long? {
+    return try {
+        context.contentResolver
+            .query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)
+            ?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val idx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (idx >= 0 && !cursor.isNull(idx)) cursor.getLong(idx) else null
+                } else {
+                    null
+                }
+            }
+    } catch (_: Exception) {
+        null
+    }
 }
