@@ -77,6 +77,11 @@ Mỗi quyết định ghi theo mẫu: bối cảnh → quyết định → hệ 
 - **Quyết định**: giữ nguyên `applicationId`; CI truyền `-PappVersionCode=${{ github.run_number }}` và `-PappVersionName=0.1.${{ github.run_number }}`. Khóa ký ổn định nằm trong secret của repo (`NOFFICE_KEYSTORE_BASE64` chứa keystore PKCS12, `NOFFICE_KEYSTORE_PASSWORD`, `NOFFICE_KEY_ALIAS`, `NOFFICE_KEY_PASSWORD`); job Android giải mã ra `$RUNNER_TEMP` và ghi `android/keystore.properties` (`storeType=PKCS12`) để Gradle ký cả bản debug lẫn release. Chưa cấu hình secret thì giữ khóa debug mặc định. `keystore.properties`, `*.keystore`, `*.jks` nằm trong `.gitignore`, không bao giờ commit.
 - **Hệ quả**: cùng package + cùng khóa ký + `versionCode` tăng dần thì cài APK mới đè trực tiếp và giữ nguyên dữ liệu trong app. Lần chuyển sang khóa ổn định đầu tiên vẫn phải gỡ cài cũ một lần vì chữ ký khác khóa tạm trước đây (Android bắt buộc). Mất cả keystore lẫn secret thì phải gỡ cài lại từ bản ký bằng khóa mới.
 
+### ADR-013 — Mở tệp qua fd trực tiếp (`/proc/self/fd`) thay vì chép toàn bộ vào cache (2026-12-29)
+- **Bối cảnh**: đo trên máy thật thấy mở PDF/Word/XLSX chậm hơn các app office thông thường; chặng chép toàn bộ tệp từ provider qua `ContentResolver` vào cache rồi Rust đọc lại là chi phí không cần thiết khi fd seek được. ADR-010 từng chọn chép vào cache vì lo fd dup phức tạp và provider không seek được.
+- **Quyết định**: khi `ParcelFileDescriptor` có `statSize >= 0`, truyền `/proc/self/fd/<fd>` cho lõi Rust (`DocSource` mở lại theo đường dẫn này, hint định dạng lấy từ tên hiển thị). Kích thước không xác định hoặc Rust báo lỗi `io` thì rơi xuống đường chép cache cũ; lỗi phân tích (hỏng, giới hạn, mã hóa) không thử lại. Tệp dưới 15MB vẫn được chép vào thư viện lịch sử sau khi mở thành công.
+- **Hệ quả**: tệp lớn từ SAF/"Mở bằng" bỏ được một lượt chép-ghi toàn bộ trước khi đọc; provider không seek được vẫn mở bằng đường cũ. `/proc/self/fd` chỉ sống trong lúc `nativeOpen` đồng bộ rồi đóng ngay, vì mọi handler đã nạp dữ liệu cần thiết vào bộ nhớ/session khi mở xong.
+
 ## 8.2 Rủi ro và biện pháp
 
 | # | Rủi ro | Khả năng | Ảnh hưởng | Biện pháp |

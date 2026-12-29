@@ -33,9 +33,11 @@ sealed interface OpenFlowOutcome {
 private const val MAX_COPY_BYTES = 300L * 1024 * 1024
 
 /**
- * Mở tệp từ URI (SAF / "Mở bằng" / chia sẻ): sao chép vào vùng đệm nội bộ
- * mở bằng lõi Rust, và chỉ lưu bản sao bền vững vào `filesDir/library/`
- * đối với tệp nhỏ hơn 15 MB (kèm băm SHA-256 chống trùng lặp).
+ * Mở tệp từ URI (SAF / "Mở bằng" / chia sẻ). Đường nhanh: trao cho lõi Rust
+ * fd của URI qua `/proc/self/fd/<fd>` để Rust đọc trực tiếp, bỏ lượt sao chép
+ * toàn bộ tệp vào cache. Provider không seek được hoặc lỗi I/O thì rơi xuống
+ * đường sao chép vào cache như trước. Chỉ lưu bản sao bền vững vào
+ * `filesDir/library/` đối với tệp nhỏ hơn 15 MB (kèm băm SHA-256 chống trùng).
  * Blocking — gọi trên Dispatchers.IO.
  */
 fun openFromUri(
@@ -44,6 +46,7 @@ fun openFromUri(
     password: String? = null,
     onStage: ((String) -> Unit)? = null,
 ): OpenFlowOutcome {
+    tryOpenViaFd(context, uri, password, onStage)?.let { return it }
     val copied = copyUriToCache(context, uri, onStage)
     val ok = when (copied) {
         is CopyOutcome.Ok -> copied
@@ -208,5 +211,60 @@ private fun querySize(context: Context, uri: Uri): Long? {
             }
     } catch (_: Exception) {
         null
+    }
+}
+
+/**
+ * Đường mở nhanh qua fd trực tiếp. Trả `null` khi không áp dụng được
+ * (provider không cho fd, kích thước không xác định, hoặc Rust báo lỗi I/O)
+ * để người gọi rơi xuống đường sao chép vào cache. Lỗi phân tích
+ * (hỏng/giới hạn/mã hóa...) là xác thực nên trả về ngay, không thử lại.
+ * Chỉ dùng `/proc/self/fd` trong lúc `nativeOpen` chạy đồng bộ: mọi handler
+ * đã nạp dữ liệu cần thiết vào bộ nhớ/session khi mở xong.
+ */
+private fun tryOpenViaFd(
+    context: Context,
+    uri: Uri,
+    password: String?,
+    onStage: ((String) -> Unit)?,
+): OpenFlowOutcome? {
+    val pfd = try {
+        context.contentResolver.openFileDescriptor(uri, "r")
+    } catch (_: Exception) {
+        null
+    } ?: return null
+    try {
+        val size = pfd.statSize
+        if (size < 0L) return null
+        val displayName = queryDisplayName(context, uri)
+        onStage?.invoke("Đang đọc tài liệu…")
+        return when (val result = OfficeEngine.open("/proc/self/fd/${pfd.fd}", displayName, password)) {
+            is OpenOutcome.Success -> {
+                if (size < RecentStore.MAX_SAVE_BYTES) {
+                    // Lưu bản sao bền vững cho lịch sử gần đây (chỉ tệp nhỏ),
+                    // tái dùng đường chép stream có sẵn vào cache.
+                    val copied = copyUriToCache(context, uri)
+                    if (copied is CopyOutcome.Ok) {
+                        runCatching {
+                            RecentStore.upsertFromTempFile(
+                                context = context,
+                                tempFile = File(copied.path),
+                                displayName = displayName,
+                                format = result.info.format,
+                                kind = result.info.kind,
+                                sizeBytes = copied.sizeBytes,
+                                sha256 = copied.sha256,
+                            )
+                        }
+                    }
+                }
+                OpenFlowOutcome.Ready(result.handle, result.info, displayName)
+            }
+            is OpenOutcome.Failure ->
+                if (result.kind == "io") null
+                else OpenFlowOutcome.Failed(result.kind, result.message)
+        }
+    } finally {
+        runCatching { pfd.close() }
     }
 }
