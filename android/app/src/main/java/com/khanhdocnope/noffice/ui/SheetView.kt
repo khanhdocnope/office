@@ -532,8 +532,8 @@ private fun SheetCellBox(
         cell?.color?.let { Color(0xFF000000L or it.toLong()) } ?: colors.onBackground
     }
     val isDark = LocalIsDarkTheme.current
-    val borderColor = if (isDark) Color(0xFF94A3B8) else Color(0xFF7A6A53)
-    val gridColor = if (isDark) Color(0xFF4B5563) else Color(0xFFCBBBA2)
+    val borderColor = if (isDark) Color(0xFFA3B3C7) else Color(0xFF5E4F3D)
+    val gridColor = if (isDark) Color(0xFF55657C) else Color(0xFF9C8A6F)
     val selectionColor = colors.primary
     val isSelected = selected != null && selected.r == row && selected.c == col
     val borderMask = cell?.border ?: 0

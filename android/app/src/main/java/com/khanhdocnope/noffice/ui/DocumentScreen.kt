@@ -1,5 +1,6 @@
 package com.khanhdocnope.noffice.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -95,7 +96,7 @@ fun DocumentScreen(state: AppState.Ready, onBack: () -> Unit) {
                 }
             }
         }
-        HorizontalDivider(thickness = 0.5.dp, color = colors.outlineVariant)
+        HorizontalDivider(thickness = 1.dp, color = colors.outlineVariant)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -123,6 +124,7 @@ fun PlaceholderView(message: String) {
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
             Text(
                 text = message,

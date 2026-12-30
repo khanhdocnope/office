@@ -146,7 +146,7 @@ fun HomeScreen(
                     Surface(
                         shape = RoundedCornerShape(999.dp),
                         color = colors.surfaceVariant,
-                        border = BorderStroke(0.5.dp, colors.outlineVariant),
+                        border = BorderStroke(1.dp, colors.outlineVariant),
                         modifier = Modifier
                             .heightIn(min = 40.dp)
                             .clip(RoundedCornerShape(999.dp))
@@ -224,7 +224,7 @@ fun HomeScreen(
                         Surface(
                             shape = RoundedCornerShape(18.dp),
                             color = colors.surface,
-                            border = BorderStroke(0.5.dp, colors.outlineVariant),
+                            border = BorderStroke(1.dp, colors.outlineVariant),
                             tonalElevation = 1.dp,
                         ) {
                             Column {
@@ -512,7 +512,7 @@ private fun FormatCard(
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = colors.surface,
-        border = BorderStroke(0.5.dp, colors.outlineVariant),
+        border = BorderStroke(1.dp, colors.outlineVariant),
         tonalElevation = 1.dp,
         modifier = modifier,
     ) {
@@ -582,7 +582,7 @@ private fun FolderOpenIcon(tint: Color) {
 private fun RowDivider() {
     HorizontalDivider(
         modifier = Modifier.padding(start = 74.dp, end = 16.dp),
-        thickness = 0.5.dp,
+        thickness = 1.dp,
         color = MaterialTheme.colorScheme.outlineVariant,
     )
 }

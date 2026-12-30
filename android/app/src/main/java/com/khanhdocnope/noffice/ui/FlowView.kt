@@ -88,7 +88,7 @@ fun FlowView(handle: Long) {
 
 @SuppressLint("SetJavaScriptEnabled")
 private fun configureWebView(webView: WebView, handle: Long, html: String, darkTheme: Boolean) {
-    webView.setBackgroundColor((if (darkTheme) 0xFF0E1116 else 0xFFF4EDE0).toInt())
+    webView.setBackgroundColor((if (darkTheme) 0xFF0B0E13 else 0xFFE6DAC4).toInt())
     val s = webView.settings
     s.javaScriptEnabled = false
     s.allowFileAccess = false

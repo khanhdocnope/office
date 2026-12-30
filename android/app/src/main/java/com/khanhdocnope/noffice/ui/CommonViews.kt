@@ -50,7 +50,7 @@ fun LoadingView(
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = colors.surface,
-            border = BorderStroke(0.5.dp, colors.outlineVariant),
+            border = BorderStroke(1.dp, colors.outlineVariant),
             tonalElevation = 1.dp,
             modifier = Modifier.widthIn(min = 240.dp, max = 360.dp),
         ) {
@@ -144,7 +144,7 @@ fun InlineErrorView(
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = colors.surface,
-                border = BorderStroke(0.5.dp, colors.outlineVariant),
+                border = BorderStroke(1.dp, colors.outlineVariant),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(

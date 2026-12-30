@@ -82,6 +82,11 @@ Mỗi quyết định ghi theo mẫu: bối cảnh → quyết định → hệ 
 - **Quyết định**: khi `ParcelFileDescriptor` có `statSize >= 0`, truyền `/proc/self/fd/<fd>` cho lõi Rust (`DocSource` mở lại theo đường dẫn này, hint định dạng lấy từ tên hiển thị). Kích thước không xác định hoặc Rust báo lỗi `io` thì rơi xuống đường chép cache cũ; lỗi phân tích (hỏng, giới hạn, mã hóa) không thử lại. Tệp dưới 15MB vẫn được chép vào thư viện lịch sử sau khi mở thành công.
 - **Hệ quả**: tệp lớn từ SAF/"Mở bằng" bỏ được một lượt chép-ghi toàn bộ trước khi đọc; provider không seek được vẫn mở bằng đường cũ. `/proc/self/fd` chỉ sống trong lúc `nativeOpen` đồng bộ rồi đóng ngay, vì mọi handler đã nạp dữ liệu cần thiết vào bộ nhớ/session khi mở xong.
 
+### ADR-014 — Hạ tông nền kem chế độ sáng, tăng tương phản chữ và viền cả hai chế độ (2026-12-30)
+- **Bối cảnh**: trên máy thật, người dùng thấy chế độ sáng hơi chói, chữ phụ và viền thẻ/ô mờ ở cả chế độ sáng lẫn tối. Nền cũ `#F4EDE0`/`#FBF6EC` quá sáng; viền `outlineVariant` chỉ 0.5dp và nhạt; `onSurfaceVariant` xám nhạt trên nền tối.
+- **Quyết định**: nền sáng hạ xuống `#E6DAC4`, thẻ `#F1E8D7`; chữ chính `#1F1A13`, chữ phụ `#463C30`; viền `outlineVariant` `#88755D` (sáng) / `#5E6F89` (tối), nét viền 1dp thay 0.5dp. Chữ phụ chế độ tối nâng lên `#C2CCDA`, nền tối `#0B0E13`/`#171D26`. Mọi cặp chữ/nền đạt ≥ 4.5:1 (WCAG AA), viền đạt ≥ 3:1. Lưới bảng tính đậm hơn; nền cửa sổ lúc khởi động và CSS Flow (`flow_html.rs`, `FlowView.setBackgroundColor`) đồng bộ cùng palette.
+- **Hệ quả**: giảm chói và dễ đọc hơn trên cả hai chế độ; màu CSS Flow và Compose phải đổi cùng nhau khi chỉnh palette sau này. Chưa kiểm chứng bằng mắt trên máy thật ở bản này.
+
 ## 8.2 Rủi ro và biện pháp
 
 | # | Rủi ro | Khả năng | Ảnh hưởng | Biện pháp |
