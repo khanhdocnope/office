@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="vi" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Noffice — xem trước giao diện (palette 8785924)</title>
+<style>
+  :root[data-theme="light"] {
+    --bg: #E6DAC4; --surface: #F1E8D7; --sv: #D8CBB4; --sh: #E9DECA;
+    --on: #1F1A13; --onv: #463C30; --out: #6E5F4C; --outv: #88755D;
+    --pri: #1D4ED8; --onpri: #F7F1E5; --pric: #D3E0F7; --err: #B42318; --errbg: #F6DAD5; --errfg: #6B120B;
+    --docx-a: #1D4ED8; --docx-b: #E3EBF8; --pdf-a: #B91C1C; --pdf-b: #F7E2DC;
+    --xls-a: #047857; --xls-b: #DFEFE5; --def-a: #5C5246; --def-b: #EBE2D1;
+    --grid: #9C8A6F; --cellb: #5E4F3D; --shell: #2a2620; --frame: #d9cdb6;
+  }
+  :root[data-theme="dark"] {
+    --bg: #0B0E13; --surface: #171D26; --sv: #222B38; --sh: #1F2733;
+    --on: #F5F8FC; --onv: #C2CCDA; --out: #8797AD; --outv: #5E6F89;
+    --pri: #6AA6FF; --onpri: #071A33; --pric: #1C3A63; --err: #FF8A8A; --errbg: #3B191C; --errfg: #FFD9D9;
+    --docx-a: #60A5FA; --docx-b: #172554; --pdf-a: #F87171; --pdf-b: #3F1616;
+    --xls-a: #34D399; --xls-b: #064E3B; --def-a: #94A3B8; --def-b: #1E293B;
+    --grid: #55657C; --cellb: #A3B3C7; --shell: #050608; --frame: #10141b;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--shell); color: var(--on);
+    font-family: Roboto, "Noto Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    transition: background .2s;
+  }
+  .toolbar {
+    position: sticky; top: 0; z-index: 10; display: flex; gap: 8px; flex-wrap: wrap;
+    align-items: center; justify-content: center; padding: 10px 12px;
+    background: var(--shell); border-bottom: 1px solid #333;
+  }
+  .toolbar button {
+    font: 600 13px/18px Roboto, system-ui, sans-serif; color: var(--onpri);
+    background: var(--pri); border: 0; border-radius: 12px; padding: 9px 14px; cursor: pointer;
+  }
+  .toolbar button.ghost { background: transparent; color: #ddd; border: 1px solid #555; }
+  .toolbar button.active { outline: 2px solid #fff3; }
+  .wrap { display: flex; justify-content: center; padding: 18px 10px 40px; }
+  .phone {
+    width: 100%; max-width: 412px; min-height: 780px; border-radius: 28px; overflow: hidden;
+    background: var(--bg); color: var(--on); border: 1px solid var(--frame);
+    box-shadow: 0 18px 50px rgba(0,0,0,.35);
+    transition: background .2s, color .2s;
+  }
+  .screen { display: none; min-height: 780px; }
+  .screen.on { display: block; }
+
+  /* Kiểu chữ theo NofficeTypography */
+  .display { font-size: 34px; line-height: 40px; font-weight: 700; letter-spacing: -.5px; }
+  .headline { font-size: 26px; line-height: 32px; font-weight: 700; letter-spacing: -.3px; }
+  .title { font-size: 16px; line-height: 22px; font-weight: 600; }
+  .body { font-size: 15px; line-height: 22px; font-weight: 400; }
+  .body-m { font-size: 13.5px; line-height: 19px; }
+  .small { font-size: 12px; line-height: 16px; }
+  .label { font-size: 13px; line-height: 18px; font-weight: 600; }
+  .label-s { font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: .4px; }
+
+  /* HomeScreen */
+  .home { padding: 20px 24px 16px; display: flex; flex-direction: column; min-height: 780px; }
+  .home-top { display: flex; align-items: center; gap: 14px; }
+  .logo {
+    width: 56px; height: 56px; border-radius: 16px; background: var(--pri); flex: none;
+    display: grid; place-items: center;
+  }
+  .logo svg { width: 30px; height: 30px; }
+  .home-title { flex: 1; min-width: 0; }
+  .mode-chip {
+    display: inline-flex; align-items: center; justify-content: center;
+    height: 40px; padding: 0 12px; border-radius: 999px;
+    background: var(--sv); border: 1px solid var(--outv); color: var(--on);
+    font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap;
+  }
+  .search {
+    margin-top: 26px; height: 56px; border-radius: 14px; background: var(--surface);
+    border: 1px solid var(--out); display: flex; align-items: center; gap: 12px; padding: 0 16px;
+    color: var(--onv); font-size: 16px;
+  }
+  .search svg { width: 20px; height: 20px; flex: none; }
+  .sec-row { margin-top: 14px; padding: 0 4px 8px; display: flex; justify-content: space-between; align-items: center; }
+  .sec-title { color: var(--onv); }
+  .clear { color: var(--err); padding: 8px 12px; border-radius: 10px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--outv); border-radius: 18px; overflow: hidden;
+  }
+  .row { display: flex; align-items: center; gap: 14px; padding: 12px 6px 12px 16px; min-height: 68px; }
+  .row + .row { border-top: 1px solid var(--outv); margin-left: 58px; padding-left: 16px; }
+  .badge {
+    width: 44px; height: 44px; border-radius: 12px; flex: none; display: grid; place-items: center;
+    font-weight: 700; font-size: 17px;
+  }
+  .badge.sm { width: 40px; height: 40px; border-radius: 11px; font-size: 16px; }
+  .badge.two { font-size: 11px; letter-spacing: .2px; }
+  .f-docx { background: var(--docx-b); color: var(--docx-a); }
+  .f-pdf { background: var(--pdf-b); color: var(--pdf-a); }
+  .f-xls { background: var(--xls-b); color: var(--xls-a); }
+  .f-def { background: var(--def-b); color: var(--def-a); }
+  .row .meta { color: var(--onv); margin-top: 2px; }
+  .grow { flex: 1; min-width: 0; }
+  .ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .trash { width: 48px; height: 48px; display: grid; place-items: center; flex: none; }
+  .trash svg { width: 20px; height: 20px; stroke: var(--onv); fill: none; stroke-width: 1.7; stroke-linecap: round; }
+  .sec-title2 { margin: 24px 0 10px 4px; color: var(--onv); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .fmt { background: var(--surface); border: 1px solid var(--outv); border-radius: 16px; padding: 14px; }
+  .fmt .title { margin-top: 9px; }
+  .fmt .small { margin-top: 3px; color: var(--onv); }
+  .spacer { flex: 1; min-height: 18px; }
+  .primary-btn {
+    height: 56px; border-radius: 16px; background: var(--pri); color: var(--onpri);
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    font-size: 16px; line-height: 22px; font-weight: 600; box-shadow: 0 2px 4px rgba(0,0,0,.18);
+  }
+  .primary-btn svg { width: 20px; height: 20px; stroke: var(--onpri); fill: none; stroke-width: 1.9; stroke-linecap: round; }
+  .hint { text-align: center; color: var(--onv); margin-top: 10px; }
+
+  /* DocumentScreen chrome */
+  .docbar { background: var(--surface); height: 62px; display: flex; align-items: center; padding: 0 4px; gap: 2px; }
+  .back { width: 48px; height: 48px; display: grid; place-items: center; }
+  .back svg { width: 22px; height: 22px; stroke: var(--pri); fill: none; stroke-width: 2; stroke-linecap: round; }
+  .docbar .divider { height: 1px; background: var(--outv); }
+  .fmt-chip { display: inline-block; border-radius: 6px; padding: 1px 6px; }
+  .pagecount { color: var(--onv); margin-left: 6px; }
+
+  /* FlowView CSS mới (rút từ flow_html.rs) */
+  .flow { background: var(--bg); padding: 28px 20px 48px; }
+  .flow-doc { background: var(--surface); color: var(--on); padding: 0 4px; font-size: 16px; line-height: 1.62; }
+  .flow-doc h1 { font-size: 1.72em; line-height: 1.28; font-weight: 700; letter-spacing: -.015em; color: var(--on); margin: .4em 0 .45em; padding-bottom: .25em; border-bottom: 1px solid var(--outv); }
+  .flow-doc h2 { font-size: 1.4em; line-height: 1.28; font-weight: 700; letter-spacing: -.015em; margin: 1.25em 0 .45em; }
+  .flow-doc h3 { font-size: 1.2em; line-height: 1.28; font-weight: 700; margin: 1.25em 0 .45em; }
+  .flow-doc p { margin: 0 0 .78em; }
+  .flow-doc .li { margin: .24em 0; }
+  .flow-doc .marker { display: inline-block; min-width: 1.55em; color: var(--pri); font-weight: 600; }
+  .flow-doc table { border-collapse: collapse; width: 100%; margin: .9em 0 1.25em; font-size: .92em; border-radius: 8px; overflow: hidden; border: 1px solid var(--outv); }
+  .flow-doc th { background: var(--sv); color: var(--on); font-weight: 600; text-align: left; }
+  .flow-doc td, .flow-doc th { border: 1px solid var(--outv); padding: 7px 10px; vertical-align: top; text-align: left; }
+  .flow-doc .fallback { border: 1px dashed var(--outv); border-radius: 8px; padding: 10px 12px; margin: .7em 0; color: var(--onv); background: var(--sh); font-size: .9em; }
+  .flow-doc blockquote { margin: .85em 0; padding: 8px 14px; border-left: 3.5px solid var(--pri); background: var(--sh); border-radius: 0 8px 8px 0; color: var(--onv); }
+  .flow-doc code { font-family: ui-monospace, Roboto Mono, monospace; background: var(--sv); padding: 1px 5px; border-radius: 4px; font-size: .89em; color: var(--on); }
+  .flow-doc .meta { color: var(--onv); font-size: .85em; margin-bottom: 1.1em; }
+  .flow-doc .warn { background: var(--sh); border: 1px solid var(--outv); border-radius: 10px; padding: 10px 14px; margin-bottom: 1.2em; font-size: .88em; color: var(--onv); }
+  .flow-doc .warn ul { margin: .35em 0 0; padding-left: 1.25em; }
+  .flow-doc .link { color: var(--pri); text-decoration: underline; text-underline-offset: 2px; }
+
+  /* SheetView */
+  .sheet { background: var(--bg); padding-bottom: 0; }
+  .sheet-scroll { overflow: hidden; position: relative; }
+  .sheet-grid { position: relative; font-size: 13px; line-height: 20px; }
+  .srow { display: flex; height: 26px; }
+  .cell {
+    flex: none; border-right: 1px solid var(--grid); border-bottom: 1px solid var(--grid);
+    padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    display: flex; align-items: center; color: var(--on); background: var(--bg);
+  }
+  .colhead .cell, .rowhead { background: var(--sv); color: var(--onv); font-weight: 600; justify-content: center; padding: 0; }
+  .rowhead { width: 36px; flex: none; border-right: 1px solid var(--cellb); border-bottom: 1px solid var(--grid); display: flex; align-items: center; justify-content: center; }
+  .cell.sel { outline: 2px solid var(--pri); outline-offset: -2px; position: relative; z-index: 2; }
+  .cell.b { font-weight: 700; }
+  .cell.head { background: var(--sv); font-weight: 700; text-align: center; justify-content: center; }
+  .cell.num { justify-content: flex-end; }
+  .cell.boldb { border: 1.5px solid var(--cellb); }
+  .sheetinfo {
+    background: var(--surface); border-top: 1px solid var(--outv); height: 48px; display: flex; align-items: center;
+    gap: 8px; padding: 0 12px; color: var(--on); font-size: 13.5px;
+  }
+  .sheetinfo .btn { color: var(--pri); font-weight: 600; font-size: 13px; padding: 8px 10px; opacity: .45; }
+  .tabs { margin: 8px 16px; background: var(--sv); border-radius: 10px; padding: 2px; display: flex; gap: 2px; overflow: hidden; }
+  .tab { padding: 7px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--on); white-space: nowrap; }
+  .tab.on { background: var(--surface); }
+  .caption { padding: 12px 16px 4px; color: var(--onv); font-size: 12px; line-height: 16px; }
+  .swatches { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 16px 20px; background: var(--surface); border-top: 1px solid var(--outv); }
+  .sw { display: flex; align-items: center; gap: 8px; font-size: 11px; line-height: 14px; color: var(--onv); }
+  .sw i { width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--outv); flex: none; }
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <button id="themeBtn" onclick="toggleTheme()">Chế độ: Kem sáng (bấm để đổi)</button>
+  <button class="ghost tabbtn active" data-t="home" onclick="showTab('home', this)">Trang chủ</button>
+  <button class="ghost tabbtn" data-t="word" onclick="showTab('word', this)">Word</button>
+  <button class="ghost tabbtn" data-t="sheet" onclick="showTab('sheet', this)">Bảng tính</button>
+</div>
+
+<div class="wrap">
+  <div class="phone">
+
+    <!-- ============ TRANG CHỦ ============ -->
+    <div class="screen on" id="s-home">
+      <div class="home">
+        <div class="home-top">
+          <div class="logo" aria-hidden="true">
+            <svg viewBox="0 0 30 30">
+              <rect x="6.6" y="2.4" width="19.8" height="21.6" rx="4" fill="#F7F1E5" opacity=".45"/>
+              <rect x="3.6" y="6" width="20.4" height="21.6" rx="4" fill="#fff"/>
+              <line x1="7.8" y1="12.6" x2="19.8" y2="12.6" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color:var(--pri)"/>
+              <line x1="7.8" y1="17.1" x2="18" y2="17.1" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".7" style="color:var(--pri)"/>
+              <line x1="7.8" y1="21.6" x2="14.4" y2="21.6" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".45" style="color:var(--pri)"/>
+            </svg>
+          </div>
+          <div class="home-title">
+            <div class="display">Noffice</div>
+            <div class="body-m" style="color:var(--onv)">Trình đọc tài liệu ngoại tuyến</div>
+          </div>
+          <button class="mode-chip" onclick="toggleTheme()" id="modeChip">Kem sáng</button>
+        </div>
+
+        <div class="search">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8.4" cy="8.4" r="5.2"/><line x1="12.4" y1="12.4" x2="17.4" y2="17.4"/></svg>
+          Tìm trong đã mở gần đây…
+        </div>
+
+        <div class="sec-row">
+          <div>
+            <div class="label-s sec-title">ĐÃ MỞ GẦN ĐÂY</div>
+            <div class="small sec-title">3 tệp · 2,4 MB</div>
+          </div>
+          <div class="label clear">Xóa tất cả</div>
+        </div>
+
+        <div class="card">
+          <div class="row">
+            <div class="badge f-docx">W</div>
+            <div class="grow">
+              <div class="title ellipsis">Báo cáo tổng kết quý IV.docx</div>
+              <div class="small meta">DOCX · 1,2 MB · 2 giờ trước</div>
+            </div>
+            <div class="trash"><svg viewBox="0 0 20 20"><path d="M4 5.6h12M7.6 5.6V3.4h4.8v2.2M5.6 5.6l.7 11h7.4l.7-11M8.4 8.8v5.2M11.6 8.8v5.2"/></svg></div>
+          </div>
+          <div class="row">
+            <div class="badge two f-pdf">PDF</div>
+            <div class="grow">
+              <div class="title ellipsis">Hợp đồng thuê văn phòng.pdf</div>
+              <div class="small meta">PDF · 860 KB · Hôm qua</div>
+            </div>
+            <div class="trash"><svg viewBox="0 0 20 20"><path d="M4 5.6h12M7.6 5.6V3.4h4.8v2.2M5.6 5.6l.7 11h7.4l.7-11M8.4 8.8v5.2M11.6 8.8v5.2"/></svg></div>
+          </div>
+          <div class="row">
+            <div class="badge f-xls">X</div>
+            <div class="grow">
+              <div class="title ellipsis">Bảng lương tháng 12.xlsx</div>
+              <div class="small meta">XLSX · 340 KB · 3 ngày trước</div>
+            </div>
+            <div class="trash"><svg viewBox="0 0 20 20"><path d="M4 5.6h12M7.6 5.6V3.4h4.8v2.2M5.6 5.6l.7 11h7.4l.7-11M8.4 8.8v5.2M11.6 8.8v5.2"/></svg></div>
+          </div>
+        </div>
+
+        <div class="label-s sec-title2">ĐỊNH DẠNG HỖ TRỢ</div>
+        <div class="grid2">
+          <div class="fmt">
+            <div class="badge sm f-docx">W</div>
+            <div class="title">Word</div>
+            <div class="small">DOCX · DOC · RTF · ODT</div>
+          </div>
+          <div class="fmt">
+            <div class="badge sm two f-pdf">PDF</div>
+            <div class="title">PDF</div>
+            <div class="small">PDF</div>
+          </div>
+          <div class="fmt">
+            <div class="badge sm f-xls">X</div>
+            <div class="title">Bảng tính</div>
+            <div class="small">XLSX · XLS · XLSB · ODS · CSV</div>
+          </div>
+          <div class="fmt">
+            <div class="badge sm f-def">T</div>
+            <div class="title">Văn bản</div>
+            <div class="small">TXT · MD</div>
+          </div>
+        </div>
+
+        <div class="spacer"></div>
+        <div class="primary-btn">
+          <svg viewBox="0 0 20 20"><path d="M3.2 5.2c0-.9.7-1.5 1.5-1.5h3.1l1.7 1.8h5.8c.8 0 1.5.7 1.5 1.5v7.8c0 .8-.7 1.5-1.5 1.5H4.7c-.8 0-1.5-.7-1.5-1.5V5.2z"/><path d="M10 8.6v4.6M7.7 10.9h4.6"/></svg>
+          Mở tệp
+        </div>
+        <div class="small hint">Chỉ lưu bản sao trong app cho tệp dưới 15 MB.</div>
+      </div>
+    </div>
+
+    <!-- ============ WORD / FLOW ============ -->
+    <div class="screen" id="s-word">
+      <div class="docbar">
+        <div class="back"><svg viewBox="0 0 22 22"><path d="M14.3 3.5L6.6 11l7.7 7.5"/></svg></div>
+        <div class="grow" style="padding-right:10px">
+          <div class="title ellipsis">Báo cáo tổng kết quý IV</div>
+          <div style="display:flex;align-items:center;margin-top:2px">
+            <span class="label-s fmt-chip f-docx" style="padding:1px 6px">DOCX</span>
+          </div>
+        </div>
+      </div>
+      <div style="height:1px;background:var(--outv)"></div>
+      <div class="flow">
+        <div class="flow-doc">
+          <div class="warn"><strong>Đã đơn giản hóa hiển thị:</strong><ul><li>Biểu đồ SmartArt được thay bằng khung chữ.</li></ul></div>
+          <h1>Báo cáo tổng kết quý IV</h1>
+          <div class="meta">Tài liệu minh họa · 29/12/2026</div>
+          <p>Doanh thu quý IV đạt <strong>12,4 tỷ đồng</strong>, tăng 18% so với cùng kỳ. Nội dung dưới đây mô phỏng đúng CSS mới của FlowView để bạn xem độ tương phản.</p>
+          <h2>1. Kết quả chính</h2>
+          <div class="li"><span class="marker">•</span>Hoàn thành <span class="link">kế hoạch kinh doanh</span> năm 2026.</div>
+          <div class="li"><span class="marker">•</span>Giữ chân <strong>96%</strong> khách hàng doanh nghiệp.</div>
+          <div class="li"><span class="marker">•</span>Rút ngắn thời gian xử lý hợp đồng còn <code>2,5 ngày</code>.</div>
+          <h2>2. Số liệu theo tháng</h2>
+          <table>
+            <tr><th>Tháng</th><th>Doanh thu (tỷ đồng)</th><th>Ghi chú</th></tr>
+            <tr><td>Tháng 10</td><td>3,8</td><td>Khởi động quý</td></tr>
+            <tr><td>Tháng 11</td><td>4,1</td><td>Ra mắt sản phẩm mới</td></tr>
+            <tr><td>Tháng 12</td><td>4,5</td><td>Cao điểm cuối năm</td></tr>
+          </table>
+          <blockquote>Mục tiêu quý I/2027: giữ đà tăng trưởng hai chữ số và mở rộng thị trường miền Trung.</blockquote>
+          <div class="fallback">Đối tượng lạ (SmartArt) đã được thay bằng khung này kèm cảnh báo phía trên.</div>
+          <h3>Phụ lục</h3>
+          <p>Mọi cặp chữ/nền đạt tương phản tối thiểu 4,5:1; đường kẻ bảng và viền khối đạt tối thiểu 3:1.</p>
+        </div>
+      </div>
+      <div class="swatches">
+        <div class="sw"><i style="background:var(--bg)"></i>Nền #E6DAC4 / #0B0E13</div>
+        <div class="sw"><i style="background:var(--surface)"></i>Thẻ #F1E8D7 / #171D26</div>
+        <div class="sw"><i style="background:var(--on)"></i>Chữ #1F1A13 / #F5F8FC</div>
+        <div class="sw"><i style="background:var(--onv)"></i>Chữ phụ #463C30 / #C2CCDA</div>
+        <div class="sw"><i style="background:var(--outv)"></i>Viền #88755D / #5E6F89</div>
+        <div class="sw"><i style="background:var(--pri)"></i>Nhấn #1D4ED8 / #6AA6FF</div>
+      </div>
+    </div>
+
+    <!-- ============ BẢNG TÍNH ============ -->
+    <div class="screen" id="s-sheet">
+      <div class="docbar">
+        <div class="back"><svg viewBox="0 0 22 22"><path d="M14.3 3.5L6.6 11l7.7 7.5"/></svg></div>
+        <div class="grow" style="padding-right:10px">
+          <div class="title ellipsis">Bảng lương tháng 12</div>
+          <div style="display:flex;align-items:center;margin-top:2px">
+            <span class="label-s fmt-chip f-xls" style="padding:1px 6px">XLSX</span>
+            <span class="small pagecount">3 trang tính</span>
+          </div>
+        </div>
+      </div>
+      <div style="height:1px;background:var(--outv)"></div>
+      <div class="sheet">
+        <div class="sheet-scroll">
+          <div class="sheet-grid" style="width:640px">
+            <div class="srow colhead">
+              <div class="rowhead"></div>
+              <div class="cell" style="width:92px">A</div>
+              <div class="cell" style="width:150px">B</div>
+              <div class="cell" style="width:132px">C</div>
+              <div class="cell" style="width:132px">D</div>
+              <div class="cell" style="width:120px">E</div>
+            </div>
+            <div class="srow"><div class="rowhead">1</div>
+              <div class="cell head" style="width:92px"><span class="cell b" style="border:0;padding:0;background:none">Mã NV</span></div>
+              <div class="cell head" style="width:150px">Họ và tên</div>
+              <div class="cell head" style="width:132px">Lương cơ bản</div>
+              <div class="cell head" style="width:132px">Phụ cấp</div>
+              <div class="cell head" style="width:120px">Thực lĩnh</div>
+            </div>
+            <div class="srow"><div class="rowhead">2</div>
+              <div class="cell" style="width:92px">NV-001</div>
+              <div class="cell" style="width:150px">Nguyễn Văn An</div>
+              <div class="cell num" style="width:132px">12.000.000</div>
+              <div class="cell num" style="width:132px">1.200.000</div>
+              <div class="cell num b" style="width:120px">13.200.000</div>
+            </div>
+            <div class="srow"><div class="rowhead">3</div>
+              <div class="cell" style="width:92px">NV-002</div>
+              <div class="cell sel" style="width:150px">Trần Thị Bình</div>
+              <div class="cell num" style="width:132px">10.500.000</div>
+              <div class="cell num" style="width:132px">900.000</div>
+              <div class="cell num" style="width:120px">11.400.000</div>
+            </div>
+            <div class="srow"><div class="rowhead">4</div>
+              <div class="cell" style="width:92px">NV-003</div>
+              <div class="cell" style="width:150px">Lê Minh Cường</div>
+              <div class="cell num" style="width:132px">14.000.000</div>
+              <div class="cell num" style="width:132px">1.500.000</div>
+              <div class="cell num b" style="width:120px">15.500.000</div>
+            </div>
+            <div class="srow"><div class="rowhead">5</div>
+              <div class="cell boldb" style="width:92px">TỔNG</div>
+              <div class="cell boldb" style="width:150px"></div>
+              <div class="cell num boldb" style="width:132px">36.500.000</div>
+              <div class="cell num boldb" style="width:132px">3.600.000</div>
+              <div class="cell num b boldb" style="width:120px">40.100.000</div>
+            </div>
+            <div class="srow"><div class="rowhead">6</div>
+              <div class="cell" style="width:92px"></div><div class="cell" style="width:150px"></div><div class="cell" style="width:132px"></div><div class="cell" style="width:132px"></div><div class="cell" style="width:120px"></div>
+            </div>
+          </div>
+        </div>
+        <div class="sheetinfo">
+          <div class="grow ellipsis">B3: Trần Thị Bình</div>
+          <div class="btn">Sao chép</div>
+        </div>
+        <div class="tabs">
+          <div class="tab on">Tháng 12</div>
+          <div class="tab">Tháng 11</div>
+          <div class="tab">Tổng hợp (ẩn)</div>
+        </div>
+        <div class="caption">Lưới và viền ô đậm hơn ở cả hai chế độ; ô đang chọn viền xanh dương.</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  var order = ['light', 'dark'];
+  var names = { light: 'Kem sáng', dark: 'Tối' };
+  function toggleTheme() {
+    var root = document.documentElement;
+    var next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    root.setAttribute('data-theme', next);
+    document.getElementById('modeChip').textContent = names[next];
+    document.getElementById('themeBtn').textContent = 'Chế độ: ' + names[next] + ' (bấm để đổi)';
+  }
+  function showTab(id, btn) {
+    document.querySelectorAll('.screen').forEach(function (el) { el.classList.toggle('on', el.id === 's-' + id); });
+    document.querySelectorAll('.tabbtn').forEach(function (el) { el.classList.toggle('active', el === btn); });
+  }
+</script>
+</body>
+</html>
